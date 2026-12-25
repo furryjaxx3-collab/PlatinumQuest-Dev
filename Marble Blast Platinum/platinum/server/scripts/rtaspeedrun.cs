@@ -24,6 +24,9 @@ new ScriptObject(RtaSpeedrun) {
 	class = "RtaSpeedrun";
 };
 
+/**
+ * @param {RtaSpeedrun} %this
+ */
 function RtaSpeedrun::create(%this) {
 	%this.setIsValid(false);
 	%this.setShouldStartRun(false);
@@ -61,6 +64,9 @@ function RtaSpeedrun::create(%this) {
 RtaSpeedrun.schedule(100, create);
 
 
+/**
+ * @param {RtaSpeedrun} %this
+ */
 function RtaSpeedrun::onFrameAdvanceWithPause(%this, %timeDelta) {
 	if (%this.isEnabled && !($Client::Loading || $Game::Loading || $Menu::Loading)) {
 		%this.setTime(add64_int(%this.time, %timeDelta / getTimeScale()));
@@ -69,6 +75,9 @@ function RtaSpeedrun::onFrameAdvanceWithPause(%this, %timeDelta) {
 }
 
 package RtaSpeedrunFrameAdvance {
+	/**
+	 * @param {Type} %timeDelta
+	 */
 	function onFrameAdvanceWithPause(%timeDelta) {
 		Parent::onFrameAdvanceWithPause(%timeDelta);
 		RtaSpeedrun.onFrameAdvanceWithPause(%timeDelta);
@@ -76,6 +85,9 @@ package RtaSpeedrunFrameAdvance {
 };
 activatePackage(RtaSpeedrunFrameAdvance);
 
+/**
+ * @param {RtaSpeedrun} %this
+ */
 function RtaSpeedrun::updateTimers(%this) {
 	if (!%this.isEnabled && !%this.isDone) {
 		if (%this.shouldStartRun || %this.isCrashRecoveryMode)
@@ -133,12 +145,18 @@ function RtaSpeedrun::updateTimers(%this) {
 	%this.setTimerText(%text);
 }
 
+/**
+ * @param {RtaSpeedrun} %this
+ */
 function RtaSpeedrun::setTimerText(%this, %text) {
 	PlayGui.updateRtaSpeedrunTimer(%text);
 	PlayMissionGui.updateRtaSpeedrunTimer(%text);
 	LoadingGui.updateRtaSpeedrunTimer(%text);
 }
 
+/**
+ * @param {RtaSpeedrun} %this
+ */
 function RtaSpeedrun::start(%this) {
 	%this.setShouldStartRun(true);
 	%this.setIsEnabled(false);
@@ -157,11 +175,15 @@ function RtaSpeedrun::start(%this) {
 	%this.currentGameDuration = -1;
 
 	%this.updateTimers();
+	PlayMissionGui.updatePlayBitmap();
 
 	echo("An RTA speedrun will start when you enter a level, and end when you finish" SPC %this.endMission);
 	echo("Good luck!");
 }
 
+/**
+ * @param {RtaSpeedrun} %this
+ */
 function RtaSpeedrun::stop(%this) {
 	%this.setShouldStartRun(false);
 	%this.setIsEnabled(false);
@@ -169,8 +191,12 @@ function RtaSpeedrun::stop(%this) {
 	%this.setIsCrashRecoveryMode(false);
 	%this.updateTimers();
 	%this.clearProgress();
+	PlayMissionGui.updatePlayBitmap();
 }
 
+/**
+ * @param {RtaSpeedrun} %this
+ */
 function RtaSpeedrun::setEnd(%this, %arg) {
 	if (%arg $= "") {
 		%this.endMissionInfo = PlayMissionGui.getMissionInfo();
@@ -179,12 +205,18 @@ function RtaSpeedrun::setEnd(%this, %arg) {
 	}
 	%this.endMission = %this.endMissionInfo.file;
 	echo("The last level of the RTA speedrun set to" SPC %this.endMission);
+
 	if (!%this.receivedMbgWarning && (stripos(%this.endMission, "data/missions_mbg/") != -1 || stripos(%this.endMission, "data/lbmissions_mbg/") != -1)) {
 		ASSERT("Warning", "You have selected a Marble Blast Gold level as the final level. In order for a run to be valid on speedrun.com/mbg, it can't be done in PQ, it must be done in vanilla MBG. Feel free to run it if you would like, just be aware that it will not be verified. If it's part of a larger speedrun with multiple games (e.g. a colored name speedrun) which you plan on ending in MBG, then feel free to ignore this warning.");
 		%this.receivedMbgWarning = true;
 	}
+
+	PlayMissionGui.updatePlayBitmap();
 }
 
+/**
+ * @param {RtaSpeedrun} %this
+ */
 function RtaSpeedrun::missionStarted(%this) {
 	RTAAS_setCurrentMission($Server::MissionFile);
 	if (%this.isCrashRecoveryMode) {
@@ -197,6 +229,9 @@ function RtaSpeedrun::missionStarted(%this) {
 		%this.setIsEnabled(true);
 		%this.setShouldStartRun(false);
 		%this.firstMission = $Server::MissionFile;
+	}
+	if (%this.isDone && !this.isEnabled) { //Remove onscreen RTA timer on level start if we're not in a run
+		%this.stop();
 	}
 	if (!%this.isEnabled)
 		return;
@@ -218,6 +253,9 @@ function RtaSpeedrun::missionStarted(%this) {
 
 // Copied from EndGameDlg::getNextLevel but without accounting for unlocks (to prevent false positives)
 // Returns: end of difficulty NL end of game
+/**
+ * @param {RtaSpeedrun} %this
+ */
 function RtaSpeedrun::checkCategoryEnds(%this) {
 	if (marblelandGetFileId(PlayMissionGui.getMissionInfo().file) !$= "") {
 		devecho("RtaSpeedrun::checkCategoryEnds: 1 1 (early mbl exit)");
@@ -262,15 +300,15 @@ function RtaSpeedrun::checkCategoryEnds(%this) {
 	return %endOfMissionType NL %endOfGame;
 }
 
+/**
+ * @param {RtaSpeedrun} %this
+ */
 function RtaSpeedrun::missionEnded(%this) {
 	if (!%this.isEnabled)
 		return;
 	if (!$RtaTimeEndsOnEgg && %this.endMission $= $Server::MissionFile) {
 		echo("Just finished the end level! Speedrun mode over");
-		echo("Final time:" SPC %this.time);
-		%this.setIsEnabled(false);
-		%this.setIsDone(true);
-		%this.clearProgress();
+		%this.endRun();
 	}
 	%isEndOfMissionType = false;
 	%isEndOfCurrentGame = false;
@@ -298,6 +336,9 @@ function RtaSpeedrun::missionEnded(%this) {
 	%this.saveProgress();
 }
 
+/**
+ * @param {RtaSpeedrun} %this
+ */
 function RtaSpeedrun::missionRestarted(%this) {
 	if (!%this.isEnabled)
 		return;
@@ -309,21 +350,24 @@ function RtaSpeedrun::missionRestarted(%this) {
 	%this.saveProgress();
 }
 
+/**
+ * @param {RtaSpeedrun} %this
+ */
 function RtaSpeedrun::eggCollected(%this) {
 	if (!%this.isEnabled)
 		return;
 	%this.setLastEggTime(%this.time);
 	if ($RtaTimeEndsOnEgg && %this.endMission $= $Server::MissionFile) {
 		echo("Just collected the last egg! Speedrun mode over");
-		echo("Final time:" SPC %this.time);
-		%this.setIsEnabled(false);
-		%this.setIsDone(true);
-		%this.clearProgress();
+		%this.endRun();
 	}
 	%this.updateTimers();
 	%this.saveProgress();
 }
 
+/**
+ * @param {RtaSpeedrun} %this
+ */
 function RtaSpeedrun::isGameEndSpecialCase(%this, %mission) {
 	// Some games/categories have multiple valid places to represent the "end" of the speedrun. We want to account for
 	// all of them, and even let the same run count towards each of the categories.
@@ -349,6 +393,9 @@ function RtaSpeedrun::isGameEndSpecialCase(%this, %mission) {
 	return false;
 }
 
+/**
+ * @param {RtaSpeedrun} %this
+ */
 function RtaSpeedrun::saveProgress(%this) {
 	if (%this.isCrashRecoveryMode)
 		return;
@@ -367,6 +414,9 @@ function RtaSpeedrun::saveProgress(%this) {
 	export("$RtaProgress::*", "~/client/rtaProgress.cs", False);
 }
 
+/**
+ * @param {RtaSpeedrun} %this
+ */
 function RtaSpeedrun::loadProgress(%this) {
 	%progressFile = "platinum/client/rtaProgress.cs";
 	if (!isFile(%progressFile)) {
@@ -385,6 +435,9 @@ function RtaSpeedrun::loadProgress(%this) {
 	return true;
 }
 
+/**
+ * @param {RtaSpeedrun} %this
+ */
 function RtaSpeedrun::clearProgress(%this) {
 	%progressFile = "platinum/client/rtaProgress.cs";
 	if (isFile(%progressFile))
@@ -409,6 +462,9 @@ function restartRtaSpeedrun(%val) {
 	MessageBoxYesNo("Restart run?", "Really reset RTA speedrun and restart from the beginning?", "RtaSpeedrun.doRestartRun();", %noCallback);
 }
 
+/**
+ * @param {RtaSpeedrun} %this
+ */
 function RtaSpeedrun::doRestartRun(%this, %missionToLoad) {
 	RtaSpeedrun.restartMessageBoxOpen = false;
 	if ($gamePaused)
@@ -425,43 +481,81 @@ function RtaSpeedrun::doRestartRun(%this, %missionToLoad) {
 	loadMission(%this.firstMission);
 }
 
+function RtaSpeedrun::endRun(%this) {
+	echo("Final time:" SPC %this.time);
+	%this.prevFinalTime = %this.time;
+	%this.setIsEnabled(false);
+	%this.setIsDone(true);
+	%this.clearProgress();
+}
+
 // Setters for most properties, to update the RTAAutosplitter plugin's values as well
+/**
+ * @param {RtaSpeedrun} %this
+ */
 function RtaSpeedrun::setIsValid(%this, %isValid) {
 	%this.isValid = %isValid;
 	RTAAS_setIsValid(%this.isValid);
 }
+/**
+ * @param {RtaSpeedrun} %this
+ */
 function RtaSpeedrun::setIsEnabled(%this, %isEnabled) {
 	%this.isEnabled = %isEnabled;
 	RTAAS_setIsEnabled(%this.isEnabled);
 }
+/**
+ * @param {RtaSpeedrun} %this
+ */
 function RtaSpeedrun::setIsDone(%this, %isDone) {
 	%this.isDone = %isDone;
 	RTAAS_setIsDone(%this.isDone);
 }
+/**
+ * @param {RtaSpeedrun} %this
+ */
 function RtaSpeedrun::setShouldStartRun(%this, %shouldStartRun) {
 	%this.shouldStartRun = %shouldStartRun;
 	RTAAS_setShouldStartRun(%this.shouldStartRun);
 }
+/**
+ * @param {RtaSpeedrun} %this
+ */
 function RtaSpeedrun::setIsCrashRecoveryMode(%this, %isCrashRecoveryMode) {
 	%this.isCrashRecoveryMode = %isCrashRecoveryMode;
 	RTAAS_setIsCrashRecoveryMode(%this.isCrashRecoveryMode);
 }
+/**
+ * @param {RtaSpeedrun} %this
+ */
 function RtaSpeedrun::setTime(%this, %time) {
 	%this.time = %time;
 	RTAAS_setTime(%this.time);
 }
+/**
+ * @param {RtaSpeedrun} %this
+ */
 function RtaSpeedrun::setLastSplitTime(%this, %time) {
 	%this.lastSplitTime = %time;
 	RTAAS_setLastSplitTime(%this.lastSplitTime);
 }
+/**
+ * @param {RtaSpeedrun} %this
+ */
 function RtaSpeedrun::setLastEggTime(%this, %time) {
 	%this.lastEggTime = %time;
 	RTAAS_setLastEggTime(%this.lastEggTime);
 }
+/**
+ * @param {RtaSpeedrun} %this
+ */
 function RtaSpeedrun::setMissionTypeBeganTime(%this, %time) {
 	%this.missionTypeBeganTime = %time;
 	RTAAS_setMissionTypeBeganTime(%this.missionTypeBeganTime);
 }
+/**
+ * @param {RtaSpeedrun} %this
+ */
 function RtaSpeedrun::setCurrentGameBeganTime(%this, %time) {
 	%this.currentGameBeganTime = %time;
 	RTAAS_setCurrentGameBeganTime(%this.currentGameBeganTime);

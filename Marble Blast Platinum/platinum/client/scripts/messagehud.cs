@@ -24,6 +24,9 @@
 // Enter Chat Message Hud
 //----------------------------------------------------------------------------
 
+/**
+ * @param {PlayGui} %this
+ */
 function PlayGui::positionMessageHud(%this) {
 	//Sizing variables
 	%w             = getWord(%this.getExtent(), 0);
@@ -92,14 +95,21 @@ function PlayGui::positionMessageHud(%this) {
 	PG_RadarContent.setVisible(!(%hideAll || %isEndGame) || $pref::EnableRadarEvenIfUIOff);
 	PG_AchievementListBox.setVisible(!%hideAll);
 	PG_BlastBar.setVisible(shouldEnableBlast());
-	%blastY = getWord(VectorSub(PlayGui.getExtent(), (lb() && !%hideChat ? "0" SPC (35 + (20 * $LBPref::ChatMessageSize)) : "0 35")), 1);
-	PG_BlastBar.setPosition(6 SPC %blastY);
+	if ($pref::HudLayoutMode !$= "" && $pref::HudLayoutMode != 0) {
+		PlayGui.applyUISettings();
+	} else {
+		%blastY = getWord(VectorSub(PlayGui.getExtent(), (lb() && !%hideChat ? "0" SPC (35 + (20 * $LBPref::ChatMessageSize)) : "0 35")), 1);
+		PG_BlastBar.setPosition(6 SPC %blastY);
+	}
 
 	PG_MessageListBox.setHeight(%h - (lb() && !%hideChat ? (20 * $LBPref::ChatMessageSize) + 100 : 100) - (shouldEnableBlast() ? 34 : 0));
 
 	%this.updateMessageHud();
 }
 
+/**
+ * @param {PlayGui} %this
+ */
 function PlayGui::updateMessageHud(%this) {
 	showSpectatorMenu($SpectateMode);
 
@@ -224,6 +234,9 @@ function LBscrollChat() {
 
 //------------------------------------------------------------------------------
 
+/**
+ * @param {PlayGui} %this
+ */
 function PlayGui::sendChat(%this) {
 	%message = trim(PG_LBChatEntry.getValue());
 	devecho("Send chat: " @ %message);
@@ -245,6 +258,9 @@ function PlayGui::sendChat(%this) {
 	disableChatHUD();
 }
 
+/**
+ * @param {PlayGui} %this
+ */
 function PlayGui::chatUpdate(%this) {
 	%message = PG_LBChatEntry.getValue();
 
@@ -395,7 +411,14 @@ function enableChatHUD() {
 	}
 
 	PG_LBChatEntry.makeFirstResponder(true);
+	
 	$chatHud = true;
 
 	PlayGui.updateMessageHud();
+
+	onNextFrame(clearChatEntry);
+}
+
+function clearChatEntry() {
+	PG_LBChatEntry.setValue("");
 }

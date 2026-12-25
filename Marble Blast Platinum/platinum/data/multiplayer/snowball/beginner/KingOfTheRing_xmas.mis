@@ -4,12 +4,12 @@ new SimGroup(MissionGroup) {
    new ScriptObject(MissionInfo) {
          Time = "180000";
          alarmStartTime = "15";
-         artist = "Kurt, edit by Yoshicraft224";
+         artist = "Kurt, Snowy Version by Yoshicraft224";
          blast = "1";
          desc = "Round and Round...";
          game = "PlatinumQuest";
          gameMode = "snowball Hunt";
-         level = "13";
+         level = "101";
          maxGemsPerSpawn = "5";
          music = "Xmas Trance.ogg";
          name = "King of the Rink";
@@ -125,7 +125,7 @@ new SimGroup(MissionGroup) {
       position = "0 0 2.55";
       rotation = "1 0 0 0";
       scale = "1 1 1";
-      dataBlock = "GemItemBlue";
+      dataBlock = "GiftGemItemBlue";
       collideable = "0";
       static = "1";
       rotate = "1";
@@ -188,7 +188,7 @@ new SimGroup(MissionGroup) {
       position = "20 0 4.65816";
       rotation = "1 0 0 0";
       scale = "1 1 1";
-      dataBlock = "GemItemYellow";
+      dataBlock = "GiftGemItemYellow";
       collideable = "0";
       static = "1";
       rotate = "1";
@@ -197,7 +197,7 @@ new SimGroup(MissionGroup) {
       position = "0 20 4.65816";
       rotation = "1 0 0 0";
       scale = "1 1 1";
-      dataBlock = "GemItemYellow";
+      dataBlock = "GiftGemItemYellow";
       collideable = "0";
       static = "1";
       rotate = "1";
@@ -206,7 +206,7 @@ new SimGroup(MissionGroup) {
       position = "-20 0 4.65813";
       rotation = "1 0 0 0";
       scale = "1 1 1";
-      dataBlock = "GemItemYellow";
+      dataBlock = "GiftGemItemYellow";
       collideable = "0";
       static = "1";
       rotate = "1";
@@ -215,7 +215,7 @@ new SimGroup(MissionGroup) {
       position = "0 14 2.24785";
       rotation = "1 0 0 0";
       scale = "1 1 1";
-      dataBlock = "GemItemRed";
+      dataBlock = "GiftGemItemRed";
       collideable = "0";
       static = "1";
       rotate = "1";
@@ -224,7 +224,7 @@ new SimGroup(MissionGroup) {
       position = "0 -20 4.65813";
       rotation = "1 0 0 0";
       scale = "1 1 1";
-      dataBlock = "GemItemYellow";
+      dataBlock = "GiftGemItemYellow";
       collideable = "0";
       static = "1";
       rotate = "1";
@@ -233,7 +233,7 @@ new SimGroup(MissionGroup) {
       position = "0 -14 2.24784";
       rotation = "1 0 0 0";
       scale = "1 1 1";
-      dataBlock = "GemItemRed";
+      dataBlock = "GiftGemItemRed";
       collideable = "0";
       static = "1";
       rotate = "1";
@@ -242,7 +242,7 @@ new SimGroup(MissionGroup) {
       position = "14 0 2.24785";
       rotation = "1 0 0 0";
       scale = "1 1 1";
-      dataBlock = "GemItemRed";
+      dataBlock = "GiftGemItemRed";
       collideable = "0";
       static = "1";
       rotate = "1";
@@ -251,7 +251,7 @@ new SimGroup(MissionGroup) {
       position = "-14 0 2.24784";
       rotation = "1 0 0 0";
       scale = "1 1 1";
-      dataBlock = "GemItemRed";
+      dataBlock = "GiftGemItemRed";
       collideable = "0";
       static = "1";
       rotate = "1";
@@ -260,7 +260,7 @@ new SimGroup(MissionGroup) {
       position = "-14 14 4.57743";
       rotation = "1 0 0 0";
       scale = "1 1 1";
-      dataBlock = "GemItemRed";
+      dataBlock = "GiftGemItemRed";
       collideable = "0";
       static = "1";
       rotate = "1";
@@ -269,7 +269,7 @@ new SimGroup(MissionGroup) {
       position = "14 -14 4.57742";
       rotation = "1 0 0 0";
       scale = "1 1 1";
-      dataBlock = "GemItemRed";
+      dataBlock = "GiftGemItemRed";
       collideable = "0";
       static = "1";
       rotate = "1";
@@ -278,7 +278,7 @@ new SimGroup(MissionGroup) {
       position = "14 14 4.57743";
       rotation = "1 0 0 0";
       scale = "1 1 1";
-      dataBlock = "GemItemRed";
+      dataBlock = "GiftGemItemRed";
       collideable = "0";
       static = "1";
       rotate = "1";
@@ -287,7 +287,7 @@ new SimGroup(MissionGroup) {
       position = "-14 -14 4.57742";
       rotation = "1 0 0 0";
       scale = "1 1 1";
-      dataBlock = "GemItemRed";
+      dataBlock = "GiftGemItemRed";
       collideable = "0";
       static = "1";
       rotate = "1";
@@ -296,7 +296,7 @@ new SimGroup(MissionGroup) {
       position = "-10 10 2.3";
       rotation = "1 0 0 0";
       scale = "1 1 1";
-      dataBlock = "GemItemYellow";
+      dataBlock = "GiftGemItemYellow";
       collideable = "0";
       static = "1";
       rotate = "1";
@@ -305,7 +305,7 @@ new SimGroup(MissionGroup) {
       position = "-10 -10 2.30495";
       rotation = "1 0 0 0";
       scale = "1 1 1";
-      dataBlock = "GemItemYellow";
+      dataBlock = "GiftGemItemYellow";
       collideable = "0";
       static = "1";
       rotate = "1";
@@ -314,7 +314,7 @@ new SimGroup(MissionGroup) {
       position = "10 10 2.30494";
       rotation = "1 0 0 0";
       scale = "1 1 1";
-      dataBlock = "GemItemYellow";
+      dataBlock = "GiftGemItemYellow";
       collideable = "0";
       static = "1";
       rotate = "1";
@@ -323,7 +323,7 @@ new SimGroup(MissionGroup) {
       position = "10 -10 2.30495";
       rotation = "1 0 0 0";
       scale = "1 1 1";
-      dataBlock = "GemItemYellow";
+      dataBlock = "GiftGemItemYellow";
       collideable = "0";
       static = "1";
       rotate = "1";
@@ -332,7 +332,7 @@ new SimGroup(MissionGroup) {
       position = "-14 8 3.10124";
       rotation = "1 0 0 0";
       scale = "1 1 1";
-      dataBlock = "GemItemRed";
+      dataBlock = "GiftGemItemRed";
       collideable = "0";
       static = "1";
       rotate = "1";
@@ -341,7 +341,7 @@ new SimGroup(MissionGroup) {
       position = "-8 14 3.10124";
       rotation = "1 0 0 0";
       scale = "1 1 1";
-      dataBlock = "GemItemRed";
+      dataBlock = "GiftGemItemRed";
       collideable = "0";
       static = "1";
       rotate = "1";
@@ -350,7 +350,7 @@ new SimGroup(MissionGroup) {
       position = "8 14 3.10124";
       rotation = "1 0 0 0";
       scale = "1 1 1";
-      dataBlock = "GemItemRed";
+      dataBlock = "GiftGemItemRed";
       collideable = "0";
       static = "1";
       rotate = "1";
@@ -359,7 +359,7 @@ new SimGroup(MissionGroup) {
       position = "14 8 3.10124";
       rotation = "1 0 0 0";
       scale = "1 1 1";
-      dataBlock = "GemItemRed";
+      dataBlock = "GiftGemItemRed";
       collideable = "0";
       static = "1";
       rotate = "1";
@@ -368,7 +368,7 @@ new SimGroup(MissionGroup) {
       position = "8 -14 3.10124";
       rotation = "1 0 0 0";
       scale = "1 1 1";
-      dataBlock = "GemItemRed";
+      dataBlock = "GiftGemItemRed";
       collideable = "0";
       static = "1";
       rotate = "1";
@@ -377,7 +377,7 @@ new SimGroup(MissionGroup) {
       position = "-8 -14 3.10124";
       rotation = "1 0 0 0";
       scale = "1 1 1";
-      dataBlock = "GemItemRed";
+      dataBlock = "GiftGemItemRed";
       collideable = "0";
       static = "1";
       rotate = "1";
@@ -386,7 +386,7 @@ new SimGroup(MissionGroup) {
       position = "14 -8 3.10124";
       rotation = "1 0 0 0";
       scale = "1 1 1";
-      dataBlock = "GemItemRed";
+      dataBlock = "GiftGemItemRed";
       collideable = "0";
       static = "1";
       rotate = "1";
@@ -395,7 +395,7 @@ new SimGroup(MissionGroup) {
       position = "-14 -8 3.10123";
       rotation = "1 0 0 0";
       scale = "1 1 1";
-      dataBlock = "GemItemRed";
+      dataBlock = "GiftGemItemRed";
       collideable = "0";
       static = "1";
       rotate = "1";
@@ -404,7 +404,7 @@ new SimGroup(MissionGroup) {
       position = "-18 6 4.23215";
       rotation = "1 0 0 0";
       scale = "1 1 1";
-      dataBlock = "GemItemRed";
+      dataBlock = "GiftGemItemRed";
       collideable = "0";
       static = "1";
       rotate = "1";
@@ -413,7 +413,7 @@ new SimGroup(MissionGroup) {
       position = "-18 -6 4.23214";
       rotation = "1 0 0 0";
       scale = "1 1 1";
-      dataBlock = "GemItemRed";
+      dataBlock = "GiftGemItemRed";
       collideable = "0";
       static = "1";
       rotate = "1";
@@ -422,7 +422,7 @@ new SimGroup(MissionGroup) {
       position = "6 18 4.23215";
       rotation = "1 0 0 0";
       scale = "1 1 1";
-      dataBlock = "GemItemRed";
+      dataBlock = "GiftGemItemRed";
       collideable = "0";
       static = "1";
       rotate = "1";
@@ -431,7 +431,7 @@ new SimGroup(MissionGroup) {
       position = "-6 18 4.23209";
       rotation = "1 0 0 0";
       scale = "1 1 1";
-      dataBlock = "GemItemRed";
+      dataBlock = "GiftGemItemRed";
       collideable = "0";
       static = "1";
       rotate = "1";
@@ -440,7 +440,7 @@ new SimGroup(MissionGroup) {
       position = "18 -6 4.23215";
       rotation = "1 0 0 0";
       scale = "1 1 1";
-      dataBlock = "GemItemRed";
+      dataBlock = "GiftGemItemRed";
       collideable = "0";
       static = "1";
       rotate = "1";
@@ -449,7 +449,7 @@ new SimGroup(MissionGroup) {
       position = "18 6 4.23209";
       rotation = "1 0 0 0";
       scale = "1 1 1";
-      dataBlock = "GemItemRed";
+      dataBlock = "GiftGemItemRed";
       collideable = "0";
       static = "1";
       rotate = "1";
@@ -458,7 +458,7 @@ new SimGroup(MissionGroup) {
       position = "-6 -18 4.23215";
       rotation = "1 0 0 0";
       scale = "1 1 1";
-      dataBlock = "GemItemRed";
+      dataBlock = "GiftGemItemRed";
       collideable = "0";
       static = "1";
       rotate = "1";
@@ -467,7 +467,7 @@ new SimGroup(MissionGroup) {
       position = "6 -18 4.23209";
       rotation = "1 0 0 0";
       scale = "1 1 1";
-      dataBlock = "GemItemRed";
+      dataBlock = "GiftGemItemRed";
       collideable = "0";
       static = "1";
       rotate = "1";
@@ -476,7 +476,7 @@ new SimGroup(MissionGroup) {
       position = "4 -12 1.69601";
       rotation = "1 0 0 0";
       scale = "1 1 1";
-      dataBlock = "GemItemRed";
+      dataBlock = "GiftGemItemRed";
       collideable = "0";
       static = "1";
       rotate = "1";
@@ -485,7 +485,7 @@ new SimGroup(MissionGroup) {
       position = "-4 -12 1.69237";
       rotation = "1 0 0 0";
       scale = "1 1 1";
-      dataBlock = "GemItemRed";
+      dataBlock = "GiftGemItemRed";
       collideable = "0";
       static = "1";
       rotate = "1";
@@ -494,7 +494,7 @@ new SimGroup(MissionGroup) {
       position = "4 12 1.69602";
       rotation = "1 0 0 0";
       scale = "1 1 1";
-      dataBlock = "GemItemRed";
+      dataBlock = "GiftGemItemRed";
       collideable = "0";
       static = "1";
       rotate = "1";
@@ -503,7 +503,7 @@ new SimGroup(MissionGroup) {
       position = "-12 -4 1.69236";
       rotation = "1 0 0 0";
       scale = "1 1 1";
-      dataBlock = "GemItemRed";
+      dataBlock = "GiftGemItemRed";
       collideable = "0";
       static = "1";
       rotate = "1";
@@ -512,7 +512,7 @@ new SimGroup(MissionGroup) {
       position = "-12 4 1.69602";
       rotation = "1 0 0 0";
       scale = "1 1 1";
-      dataBlock = "GemItemRed";
+      dataBlock = "GiftGemItemRed";
       collideable = "0";
       static = "1";
       rotate = "1";
@@ -521,7 +521,7 @@ new SimGroup(MissionGroup) {
       position = "-4 12 1.69601";
       rotation = "1 0 0 0";
       scale = "1 1 1";
-      dataBlock = "GemItemRed";
+      dataBlock = "GiftGemItemRed";
       collideable = "0";
       static = "1";
       rotate = "1";
@@ -530,7 +530,7 @@ new SimGroup(MissionGroup) {
       position = "12 -4 1.69602";
       rotation = "1 0 0 0";
       scale = "1 1 1";
-      dataBlock = "GemItemRed";
+      dataBlock = "GiftGemItemRed";
       collideable = "0";
       static = "1";
       rotate = "1";
@@ -539,7 +539,7 @@ new SimGroup(MissionGroup) {
       position = "12 4 1.69601";
       rotation = "1 0 0 0";
       scale = "1 1 1";
-      dataBlock = "GemItemRed";
+      dataBlock = "GiftGemItemRed";
       collideable = "0";
       static = "1";
       rotate = "1";
@@ -961,6 +961,39 @@ new SimGroup(MissionGroup) {
       rotation = "1 0 0 0";
       scale = "0.5 0.5 0.5";
       dataBlock = "SnowPatch3";
+   };
+   new Trigger(snowglobeTP) {
+      position = "-0.75 0.75 -1.5";
+      rotation = "1 0 0 0";
+      scale = "1.5 1.5 0.5";
+      dataBlock = "TeleportTrigger";
+      polyhedron = "0.0000000 0.0000000 0.0000000 1.0000000 0.0000000 0.0000000 0.0000000 -1.0000000 0.0000000 0.0000000 0.0000000 1.0000000";
+         centerDestPoint = "1";
+         delay = "500";
+         destination = "snowglobeDest";
+         DisplayGemsMessage = "0";
+         inverseVelocity = "0";
+         keepAngular = "0";
+         keepCamera = "0";
+         keepVelocity = "0";
+         silent = "0";
+   };
+   new Trigger(snowglobeDest) {
+      position = "-0.5 0.5 1000";
+      rotation = "1 0 0 0";
+      scale = "1 1 1";
+      dataBlock = "DestinationTrigger";
+      polyhedron = "0.0000000 0.0000000 0.0000000 1.0000000 0.0000000 0.0000000 0.0000000 -1.0000000 0.0000000 0.0000000 0.0000000 1.0000000";
+   };
+   new Item() {
+      position = "0 0 1000.25";
+      rotation = "1 0 0 0";
+      scale = "1 1 1";
+      dataBlock = "SnowGlobe";
+      collidable = "0";
+      static = "1";
+      rotate = "0";
+         noRespawn = "0";
    };
 };
 //--- OBJECT WRITE END ---

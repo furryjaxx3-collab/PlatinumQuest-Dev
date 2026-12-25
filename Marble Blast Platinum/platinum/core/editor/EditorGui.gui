@@ -72,7 +72,7 @@ new GuiControl(EditorGui) {
 		consoleFillColor = "0 0 0 0";
 		consoleSphereLevel = "1";
 		consoleCircleSegments = "32";
-		consoleLineWidth = "1";
+		consoleLineWidth = "2";
 		isDirty = "0";
 		planarMovement = "1";
 		undoLimit = "40";
@@ -116,6 +116,7 @@ new GuiControl(EditorGui) {
 		selectHandle = $usermods @ "/core/editor/SelectHandle.png";
 		defaultHandle = $usermods @ "/core/editor/DefaultHandle.png";
 		lockedHandle = $usermods @ "/core/editor/LockedHandle.png";
+		datablockHandle = $usermods @ "/core/editor/DatablockHandle.png";
 		dropAvg = "1";
 		editMode0 = "move";
 		editMode1 = "rotate";
@@ -593,7 +594,7 @@ new GuiControl(EditorGui) {
 		consoleFillColor = "0 0 0 0";
 		consoleSphereLevel = "1";
 		consoleCircleSegments = "32";
-		consoleLineWidth = "1";
+		consoleLineWidth = "2";
 		isDirty = "1";
 		renderBorder = "1";
 		borderHeight = "10";
@@ -3596,6 +3597,22 @@ new GuiControl(EditorGui) {
 		command = "EWorldEditor.toggleMovingObjects();";
 		helpTag = "0";
 		text = "Enable Moving Objects";
+		groupNum = "-1";
+		buttonType = "ToggleButton";
+		repeatPeriod = "1000";
+		repeatDecay = "1";
+	};
+	new GuiCheckBoxCtrl(ESnappingCheck) {
+		profile = "GuiCheckBoxProfile";
+		horizSizing = "left";
+		vertSizing = "bottom";
+		position = "300 0";
+		extent = "130 22";
+		minExtent = "8 8";
+		visible = "1";
+		command = "EWorldEditor.toggleSnapping();";
+		helpTag = "0";
+		text = "Grid Snapping";
 		groupNum = "-1";
 		buttonType = "ToggleButton";
 		repeatPeriod = "1000";

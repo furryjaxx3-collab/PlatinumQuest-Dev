@@ -530,19 +530,19 @@ function moveBackward(%val) {
 }
 
 function turnLeft(%val) {
-	input_turnLeft(%val ? $Pref::Input::KeyboardTurnSpeed : 0);
+	input_turnLeft(%val ? $Pref::Input::KeyboardTurnSpeed * ($Time::timeDelta / 16) : 0); // 16 = 1000/60
 }
 
 function turnRight(%val) {
-	input_turnRight(%val ? $Pref::Input::KeyboardTurnSpeed : 0);
+	input_turnRight(%val ? $Pref::Input::KeyboardTurnSpeed * ($Time::timeDelta / 16) : 0); // 16 = 1000/60
 }
 
 function panUp(%val) {
-	input_panUp(%val ? $Pref::Input::KeyboardTurnSpeed : 0);
+	input_panUp(%val ? $Pref::Input::KeyboardTurnSpeed * ($Time::timeDelta / 16) : 0); // 16 = 1000/60
 }
 
 function panDown(%val) {
-	input_panDown(%val ? $Pref::Input::KeyboardTurnSpeed : 0);
+	input_panDown(%val ? $Pref::Input::KeyboardTurnSpeed * ($Time::timeDelta / 16) : 0); // 16 = 1000/60
 }
 
 function escapeFromGame(%val) {
@@ -1048,6 +1048,28 @@ function dropPlayerAtCamera(%val) {
 
 	if (%val)
 		commandToServer('DropPlayerAtCamera');
+}
+
+function playtestPointTeleport(%index) {
+	if (!lb() && !mp())
+		commandToServer('PlaytestPoint', %index);
+}
+
+function playtestBindIfFree(%key, %cmd) {
+	%existing = MoveMap.getCommand(keyboard, %key);
+	if (%existing $= "" || strPos(%existing, "taunt") == 0)
+		PlaytestMap.bindCmd(keyboard, %key, %cmd, "");
+}
+
+function buildPlaytestMap() {
+	if (isObject(PlaytestMap))
+		PlaytestMap.delete();
+
+	new ActionMap(PlaytestMap);
+	for (%i = 1; %i <= 9; %i++) {
+		playtestBindIfFree(%i, "playtestPointTeleport(" @ %i @ ");");
+		playtestBindIfFree("numpad" @ %i, "playtestPointTeleport(" @ %i @ ");");
+	}
 }
 
 function reloadConfig(%val) {

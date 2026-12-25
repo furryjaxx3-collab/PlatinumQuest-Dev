@@ -292,7 +292,18 @@ new GuiBitmapCtrl(MPPreGameDlg) {
 			minExtent = "41 41";
 			visible = "1";
 			helpTag = "0";
-
+			new GuiBitmapCtrl(MPPreGame_SpookySpider) {
+				profile = "GuiDefaultProfile";
+				horizSizing = "right";
+				vertSizing = "bottom";
+				position = "368 10";
+				extent = "45 83";
+				minExtent = "8 8";
+				visible = "0";
+				helpTag = "0";
+				bitmap = "~/client/ui/lb/events/frightfest/spider";
+				wrap = "0";
+			};
 			new GuiMLTextCtrl(MPPreGamePlayerTitle) {
 				profile = "GuiMLTextProfile";
 				horizSizing = "width";
@@ -320,7 +331,6 @@ new GuiBitmapCtrl(MPPreGameDlg) {
 				vScrollBar = "dynamic";
 				constantThumbHeight = "0";
 				childMargin = "0 0";
-
 				new GuiTextListCtrl(MPPreGameUserList) {
 					profile = "GuiMPPlayerlistProfile";
 					horizSizing = "width";
@@ -337,6 +347,30 @@ new GuiBitmapCtrl(MPPreGameDlg) {
 					clipColumnText = "0";
 				};
 			};
+		};
+		new GuiBitmapCtrl(MPPreGame_SpookyWeb) {
+			profile = "GuiDefaultProfile";
+			horizSizing = "right";
+			vertSizing = "bottom";
+			position = "10 8";
+			extent = "100 85";
+			minExtent = "8 8";
+			visible = "0";
+			helpTag = "0";
+			bitmap = "~/client/ui/lb/events/frightfest/spiderweb2";
+			wrap = "0";
+		};
+		new GuiBitmapCtrl(MPPreGame_SpookyPumpkin) {
+			profile = "GuiDefaultProfile";
+			horizSizing = "right";
+			vertSizing = "bottom";
+			position = "460 65";
+			extent = "60 54";
+			minExtent = "8 8";
+			visible = "0";
+			helpTag = "0";
+			bitmap = "~/client/ui/lb/events/frightfest/pumpkin";
+			wrap = "0";
 		};
 	};
 	new GuiBorderButtonCtrl() {
@@ -390,6 +424,9 @@ new GuiBitmapCtrl(MPPreGameDlg) {
 };
 //--- OBJECT WRITE END ---
 
+/**
+ * @param {MPPreGameDlg} %this
+ */
 function MPPreGameDlg::onWake(%this) {
 	commandToServer('SetSpectate', false);
 	$SpectateMode = false;
@@ -415,14 +452,31 @@ function MPPreGameDlg::onWake(%this) {
 	%this.overrideSch = %this.schedule(60000, "override");
 	%this.overrideStart = getRealTime();
 	%this.overrideInterval = %this.interval(100, "updateActive");
+
+	%this.checkHolidayDecor();
 }
 
+function MPPreGameDlg::checkHolidayDecor() {
+	%frightfest = ($GlobalHoliday $= "Frightfest");
+	%winterfest = ($GlobalHoliday $= "Winterfest");
+
+	MPPreGame_SpookySpider.setVisible(%frightfest);
+	MPPreGame_SpookyWeb.setVisible(%frightfest);
+	MPPreGame_SpookyPumpkin.setVisible(%frightfest);
+}
+
+/**
+ * @param {MPPreGameDlg} %this
+ */
 function MPPreGameDlg::override(%this) {
 	%this.override = true;
 	%this.updateInfo();
 	cancelInterval(%this.overrideInterval);
 }
 
+/**
+ * @param {MPPreGameDlg} %this
+ */
 function MPPreGameDlg::updateOverride(%this) {
 	%text = "Play";
 	if (!(%this.readyCount == %this.playerCount || %this.override)) {
@@ -432,6 +486,9 @@ function MPPreGameDlg::updateOverride(%this) {
 	MPPreGamePlay.setText(%text);
 }
 
+/**
+ * @param {MPPreGameDlg} %this
+ */
 function MPPreGameDlg::updateActive(%this) {
 	%isHost = $Server::Hosting;
 	MPPreGamePlay.setVisible(%isHost);
@@ -449,6 +506,9 @@ function MPPreGameDlg::updateActive(%this) {
 	%this.updateOverride();
 }
 
+/**
+ * @param {MPPreGameDlg} %this
+ */
 function MPPreGameDlg::ready(%this) {
 	%ready = MPPreGameReady.getValue();
 
@@ -457,10 +517,16 @@ function MPPreGameDlg::ready(%this) {
 }
 
 // spectate
+/**
+ * @param {MPPreGameDlg} %this
+ */
 function MPPreGameDlg::spectate(%this) {
 	commandToServer('SetSpectate', MPPreGameSpectate.getValue());
 }
 
+/**
+ * @param {MPPreGameDlg} %this
+ */
 function MPPreGameDlg::play(%this) {
 	// only let the host start the match!
 	if ($Server::Hosting) {
@@ -471,6 +537,9 @@ function MPPreGameDlg::play(%this) {
 	}
 }
 
+/**
+ * @param {MPPreGameDlg} %this
+ */
 function MPPreGameDlg::leave(%this) {
 	if ($Server::Hosting && !%this.force) {
 		commandToServer('LobbyReturn');
@@ -481,6 +550,9 @@ function MPPreGameDlg::leave(%this) {
 }
 
 // update the userlist for the clients
+/**
+ * @param {MPPreGameDlg} %this
+ */
 function MPPreGameDlg::update(%this) {
 	MPPreGameUserList.clear();
 
@@ -550,6 +622,9 @@ function MPPreGameDlg::update(%this) {
 	%this.updateInfo();
 }
 
+/**
+ * @param {MPPreGameDlg} %this
+ */
 function MPPreGameDlg::updateInfo(%this) {
 	//%this.mapName
 	//%this.serverName

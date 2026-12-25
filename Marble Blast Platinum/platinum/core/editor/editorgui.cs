@@ -50,7 +50,7 @@ function EditorGui::getPrefs() {
 	EWorldEditor.renderPlaneHashes = getPrefSetting($WEpref::renderPlaneHashes, true);
 	EWorldEditor.gridColor = getPrefSetting($WEpref::gridColor, "255 255 255 20");
 	EWorldEditor.planeDim = getPrefSetting($WEpref::planeDim, 500);
-	EWorldEditor.gridSize = getPrefSetting($WEpref::gridSize, "10 10 10");
+	EWorldEditor.gridSize = getPrefSetting($WEpref::newgridSize, "0.25 0.25 0.25");
 	EWorldEditor.renderPopupBackground = getPrefSetting($WEpref::renderPopupBackground, true);
 	EWorldEditor.popupBackgroundColor = getPrefSetting($WEpref::popupBackgroundColor, "100 100 100");
 	EWorldEditor.popupTextColor = getPrefSetting($WEpref::popupTextColor, "255 255 0");
@@ -73,9 +73,9 @@ function EditorGui::getPrefs() {
 	EWorldEditor.faceSelectColor = getPrefSetting($WEpref::faceSelectColor, "0 0 100 100");
 	EWorldEditor.renderSelectionBox = getPrefSetting($WEpref::renderSelectionBox, true);
 	EWorldEditor.selectionBoxColor = getPrefSetting($WEpref::selectionBoxColor, "255 255 0");
-	EWorldEditor.snapToGrid = getPrefSetting($WEpref::snapToGrid, false);
-	EWorldEditor.snapRotations = getPrefSetting($WEpref::snapRotations, false);
-	EWorldEditor.rotationSnap = getPrefSetting($WEpref::rotationSnap, "15");
+	EWorldEditor.snapToGrid = getPrefSetting($WEpref::newsnapToGrid, true);
+	EWorldEditor.snapRotations = getPrefSetting($WEpref::newsnapRotations, true);
+	EWorldEditor.rotationSnap = getPrefSetting($WEpref::newrotationSnap, "15");
 	EWorldEditor.descriptiveFieldNames = getPrefSetting($WEpref::descriptiveFieldNames, true);
 	EWorldEditor.gemType = getPrefSetting($WEpref::gemType, "pq");
 
@@ -94,7 +94,7 @@ function EditorGui::setPrefs() {
 	$WEpref::renderPlaneHashes = EWorldEditor.renderPlaneHashes;
 	$WEpref::gridColor = EWorldEditor.GridColor;
 	$WEpref::planeDim = EWorldEditor.planeDim;
-	$WEpref::gridSize = EWorldEditor.GridSize;
+	$WEpref::newgridSize = EWorldEditor.GridSize;
 	$WEpref::renderPopupBackground = EWorldEditor.renderPopupBackground;
 	$WEpref::popupBackgroundColor = EWorldEditor.PopupBackgroundColor;
 	$WEpref::popupTextColor = EWorldEditor.PopupTextColor;
@@ -117,9 +117,9 @@ function EditorGui::setPrefs() {
 	$WEpref::raceSelectColor = EWorldEditor.faceSelectColor;
 	$WEpref::renderSelectionBox = EWorldEditor.renderSelectionBox;
 	$WEpref::selectionBoxColor = EWorldEditor.selectionBoxColor;
-	$WEpref::snapToGrid = EWorldEditor.snapToGrid;
-	$WEpref::snapRotations = EWorldEditor.snapRotations;
-	$WEpref::rotationSnap = EWorldEditor.rotationSnap;
+	$WEpref::newsnapToGrid = EWorldEditor.snapToGrid;
+	$WEpref::newsnapRotations = EWorldEditor.snapRotations;
+	$WEpref::newrotationSnap = EWorldEditor.rotationSnap;
 	$WEpref::descriptiveFieldNames = EWorldEditor.descriptiveFieldNames;
 	$WEpref::gemType = EWorldEditor.gemType;
 
@@ -127,10 +127,16 @@ function EditorGui::setPrefs() {
 	export("$WEpref*", $Editor::PrefsFile);
 }
 
+/**
+ * @param {EditorGui} %this
+ */
 function EditorGui::onSleep(%this) {
 	%this.setPrefs();
 }
 
+/**
+ * @param {EditorGui} %this
+ */
 function EditorGui::init(%this) {
 	%this.getPrefs();
 
@@ -356,6 +362,9 @@ function EditorGui::init(%this) {
 
 //Add a menu bar item, only if the key is not in your config.
 // For Whirligig who uses 4 to roll forward and ended up creating lots of SpawnTriggers.
+/**
+ * @param {EditorMenuBar} %this
+ */
 function EditorMenuBar::addMenuItemConf(%this, %menu, %menuItemText, %menuItemId, %accelerator, %checkGroup) {
 	%command = MoveMap.getCommand("keyboard", %accelerator);
 	if (%command !$= "") {
@@ -419,8 +428,6 @@ function EditorSaveMission() {
 		Terrain.save(Terrain.terrainFile);
 
 	if (EWorldEditor.isDirty || ETerrainEditor.isMissionDirty) {
-		// Update the base transforms of the moving platforms incase the user never hit Apply in the inspector
-		updatePathedInteriorBaseTransforms();
 		deactivatePackage(save);
 		ActivatePackage(save);
 		onMissionReset();
@@ -587,6 +594,12 @@ function EditorMenu_MissionLoaded() {
 function EditorMenu_Play() {
 	deactivateMenuHandler("EditorMenu");
 
+	schedule(100, 0, delayedEditorOpen);
+
+	RootGui.showPreviewImage(false);
+}
+
+function delayedEditorOpen() {
 	if (!$Editor::Test) {
 		$Editor::Enabled = true;
 		$Editor::Opened = true;
@@ -594,8 +607,15 @@ function EditorMenu_Play() {
 		MissionCleanup.add(Editor);
 		Editor.open();
 	}
-
-	RootGui.showPreviewImage(false);
+	if ($Editor::AutoReloadMarbleTransform !$= "") {
+		if ($Editor::AutoReloadGravityDir !$= "")
+			LocalClientConnection.setGravityDir($Editor::AutoReloadGravityDir, true, $Editor::AutoReloadGravityRot);
+		LocalClientConnection.player.setTransform($Editor::AutoReloadMarbleTransform);
+		setGameState("Go");
+		$Editor::AutoReloadMarbleTransform = "";
+		$Editor::AutoReloadGravityDir = "";
+		$Editor::AutoReloadGravityRot = "";
+	}
 }
 
 function EditorTestCameraPath() {
@@ -612,6 +632,11 @@ function EditorTestCameraPath() {
 
 function EditorIconScreenshot() {
 	$MP::MyMarble.scale = "0 0 0"; //Make the Marble practically invisible so it isn't visible in the preview. ~Connie
+	if ($Game::isMode["hunt"]) {
+		hideGems(); //How hasn't this been added yet -Yoshi
+	}
+
+	Editor.close(); // close the editor
 	%gui = RootGui.getContent();
 	if (%gui == -1 || %gui $= "") {
 		%gui = "PlayGui";
@@ -619,13 +644,22 @@ function EditorIconScreenshot() {
 	doMiniShot("EditorIconScreenshotEnd(" @ %gui @ ");");
 }
 
+/**
+ * @param {GuiControl} %gui
+ */
 function EditorIconScreenshotEnd(%gui) {
 	RootGui.setContent(%gui);
+	if (%gui !$= "EditorGui")
+		Editor.open(); // open it back
 	ReturnMarbletoNormal();
 }
 
 function EditorPreviewScreenshot() {
 	$MP::MyMarble.scale = "0 0 0"; //Same here. ~Connie
+	if ($Game::isMode["hunt"]) {
+		hideGems(); //How hasn't this been added yet -Yoshi
+	}
+
 	LocalClientConnection.setToggleCamera(true);
 	schedule(100, 0, EditorDoPreviewScreenshot);
 }
@@ -634,6 +668,8 @@ function EditorDoPreviewScreenshot() {
 	getCamera().setTransform(CameraPath1.getTransform());
 
 	%path = filePath($Server::MissionFile) @ "/" @ fileBase($Server::MissionFile) @ ".prev.png";
+
+	Editor.close(); // close the editor
 
 	//Get FOV
 	%fov = ClientMode::callback("getMenuCameraFov", 90);
@@ -652,13 +688,21 @@ function EditorDoPreviewScreenshot() {
 	schedule(200, 0, EditorDoPreviewScreenshotTakeScreenshot, %path, %gui);
 }
 
+/**
+ * @param {GuiControl} %gui
+ */
 function EditorDoPreviewScreenshotTakeScreenshot(%path, %gui) {
 	screenShot(%path, getWord(getResolution(), 0), getWord(getResolution(), 1));
 	schedule(150, 0, EditorDoPreviewScreenshotEnd, %gui);
 }
 
+/**
+ * @param {GuiControl} %gui
+ */
 function EditorDoPreviewScreenshotEnd(%gui) {
 	RootGui.setContent(%gui);
+	if (%gui !$= "EditorGui")
+		Editor.open(); // open it back
 	ReturnMarbletoNormal();
 }
 
@@ -666,6 +710,48 @@ function ReturnMarbletoNormal() {
 	$MP::MyMarble.scale = "1 1 1"; //When you are done taking the preview/icon picture, return the marble to it's normal size. ~Connie
 }
 
+function EditorDisableAutoReload() {
+	echo("Disabled mission auto-reload");
+	$Editor::AutoReload = false;
+	$Editor::AutoReloadMarbleTransform = "";
+	$Editor::AutoReloadGravityDir = "";
+	$Editor::AutoReloadGravityRot = "";
+	cancelIgnorePause($Editor::AutoReloadSch);
+}
+
+function EditorAutoReloadLoop(%activate) {
+	if(%activate) {
+		echo("Enabled mission auto-reload for" SPC $Server::MissionFile);
+		$Editor::AutoReload = true;
+	}
+
+	if(!$Editor::AutoReload)
+		return;
+
+	%currentMission = $Server::MissionFile;
+	if(%currentMission !$= $Editor::AutoReloadMission && !%activate) {
+		EditorDisableAutoReload();
+		return;
+	}
+
+	%currentMod = getFileModifiedTime(%currentMission);
+	if(!%activate && $Editor::AutoReloadModTime !$= %currentMod && !$Game::Menu) {
+		$Editor::AutoReloadMarbleTransform = $MP::MyMarble.getTransform();
+		$Editor::AutoReloadGravityDir = LocalClientConnection.gravityDir;
+		$Editor::AutoReloadGravityRot = LocalClientConnection.gravityRot;
+		addResPath("platinum/data"); // Make sure new interiors or textures get added
+		EditorDoReloadMission();
+	}
+
+	$Editor::AutoReloadModTime = %currentMod;
+	$Editor::AutoReloadMission = %currentMission;
+	cancelIgnorePause($Editor::AutoReloadSch);
+	$Editor::AutoReloadSch = scheduleIgnorePause(500, "EditorAutoReloadLoop");
+}
+
+/**
+ * @param {EditorMenuBar} %this
+ */
 function EditorMenuBar::onMenuSelect(%this, %menuId, %menu) {
 	if (%menu $= "File") {
 		%editingHeightfield = ETerrainEditor.isVisible() && EHeightField.isVisible();
@@ -719,6 +805,9 @@ function EditorMenuBar::onMenuSelect(%this, %menuId, %menu) {
 	}
 }
 
+/**
+ * @param {EditorMenuBar} %this
+ */
 function EditorMenuBar::onMenuItemSelect(%this, %menuId, %menu, %itemId, %item) {
 	switch$ (%menu) {
 	case "File":
@@ -742,6 +831,9 @@ function EditorMenuBar::onMenuItemSelect(%this, %menuId, %menu, %itemId, %item) 
 	}
 }
 
+/**
+ * @param {EditorMenuBar} %this
+ */
 function EditorMenuBar::onFileMenuItemSelect(%this, %itemId, %item) {
 	switch$ (%item) {
 	case "New Mission...":
@@ -771,6 +863,9 @@ function EditorMenuBar::onFileMenuItemSelect(%this, %itemId, %item) {
 	}
 }
 
+/**
+ * @param {EditorMenuBar} %this
+ */
 function EditorMenuBar::onCameraMenuItemSelect(%this, %itemId, %item) {
 	switch$ (%item) {
 	case "Drop Camera at Player":
@@ -791,6 +886,9 @@ function EditorMenuBar::onCameraMenuItemSelect(%this, %itemId, %item) {
 	}
 }
 
+/**
+ * @param {EditorMenuBar} %this
+ */
 function EditorMenuBar::onActionMenuItemSelect(%this, %itemId, %item) {
 	EditorMenuBar.setMenuItemChecked("Action", %item, true);
 	switch$(%item) {
@@ -845,6 +943,9 @@ function EditorMenuBar::onActionMenuItemSelect(%this, %itemId, %item) {
 	}
 }
 
+/**
+ * @param {EditorMenuBar} %this
+ */
 function EditorMenuBar::onBrushMenuItemSelect(%this, %itemId, %item) {
 	EditorMenuBar.setMenuItemChecked("Brush", %item, true);
 	switch$(%item) {
@@ -864,6 +965,9 @@ function EditorMenuBar::onBrushMenuItemSelect(%this, %itemId, %item) {
 	}
 }
 
+/**
+ * @param {EditorMenuBar} %this
+ */
 function EditorMenuBar::onWorldMenuItemSelect(%this, %itemId, %item) {
 	// edit commands for world editor...
 	switch$ (%item) {
@@ -911,6 +1015,9 @@ function EditorMenuBar::onWorldMenuItemSelect(%this, %itemId, %item) {
 	}
 }
 
+/**
+ * @param {EditorMenuBar} %this
+ */
 function EditorMenuBar::onEditMenuItemSelect(%this, %itemId, %item) {
 	if (%item $= "World Editor Settings...")
 		RootGui.pushDialog(WorldEditorSettingsDlg);
@@ -923,13 +1030,17 @@ function EditorMenuBar::onEditMenuItemSelect(%this, %itemId, %item) {
 		switch$ (%item) {
 		case "Undo":
 			EWorldEditor.undo();
+			EditorInspector.inspector.updateTransforms();
 		case "Redo":
 			EWorldEditor.redo();
+			EditorInspector.inspector.updateTransforms();
 		case "Copy":
 			EWorldEditor.copySelection();
 		case "Cut":
+			EWorldEditor.cut = true; // For onEditorCopy/onEditorDelete logic
 			EWorldEditor.copySelection();
 			EWorldEditor.deleteSelection();
+			EWorldEditor.cut = false;
 		case "Paste":
 			EWorldEditor.pasteSelection();
 			EWorldEditor.onPaste();
@@ -943,6 +1054,9 @@ function EditorMenuBar::onEditMenuItemSelect(%this, %itemId, %item) {
 	}
 }
 
+/**
+ * @param {EditorMenuBar} %this
+ */
 function EditorMenuBar::onWindowMenuItemSelect(%this, %itemId, %item) {
 	switch$ (%item) {
 	case "Particle Editor":
@@ -952,6 +1066,9 @@ function EditorMenuBar::onWindowMenuItemSelect(%this, %itemId, %item) {
 	}
 }
 
+/**
+ * @param {EditorGui} %this
+ */
 function EditorGui::setWorldEditorVisible(%this) {
 	EWorldEditor.setVisible(true);
 	ETerrainEditor.setVisible(false);
@@ -961,6 +1078,9 @@ function EditorGui::setWorldEditorVisible(%this) {
 	EWorldEditor.makeFirstResponder(true);
 }
 
+/**
+ * @param {EditorGui} %this
+ */
 function EditorGui::setTerrainEditorVisible(%this) {
 	if (!ETerrainEditor.visible)
 		ETerrainEditor.checkForTerrain(true);
@@ -975,574 +1095,313 @@ function EditorGui::setTerrainEditorVisible(%this) {
 	EPainter.setVisible(false);
 }
 
+/**
+ * @param {EditorMenuBar} %this
+ */
 function EditorMenuBar::onCreateMenuItemSelect(%this, %itemId, %item) {
 	%obj = -1;
 	switch$ (%item) {
-	case "Red Gem":
-		switch$ (MissionInfo.game) {
-		case "PlatinumQuest":
-			%obj = new Item() {
-				dataBlock = "GemItemRed_PQ";
-				rotate = 1;
-				static = 1;
-			};
-		case "Ultra":
-			%obj = new Item() {
-				dataBlock = "GemItemRed_MBU";
-				rotate = 1;
-				static = 1;
-			};
-		default:
-			%obj = new Item() {
-				dataBlock = "GemItemRed";
-				rotate = 1;
-				static = 1;
-			};
-		}
-	case "Yellow Gem":
-		switch$ (MissionInfo.game) {
-		case "PlatinumQuest":
-			%obj = new Item() {
-				dataBlock = "GemItemYellow_PQ";
-				rotate = 1;
-				static = 1;
-			};
-		case "Ultra":
-			%obj = new Item() {
-				dataBlock = "GemItemYellow_MBU";
-				rotate = 1;
-				static = 1;
-			};
-		default:
-			%obj = new Item() {
-				dataBlock = "GemItemYellow";
-				rotate = 1;
-				static = 1;
-			};
-		}
-	case "Blue Gem":
-		switch$ (MissionInfo.game) {
-		case "PlatinumQuest":
-			%obj = new Item() {
-				dataBlock = "GemItemBlue_PQ";
-				rotate = 1;
-				static = 1;
-			};
-		case "Ultra":
-			%obj = new Item() {
-				dataBlock = "GemItemBlue_MBU";
-				rotate = 1;
-				static = 1;
-			};
-		default:
-			%obj = new Item() {
-				dataBlock = "GemItemBlue";
-				rotate = 1;
-				static = 1;
-			};
-		}
-	case "Platinum Gem":
-		switch$ (MissionInfo.game) {
-		case "PlatinumQuest":
-			%obj = new Item() {
-				dataBlock = "GemItemPlatinum_PQ";
-				rotate = 1;
-				static = 1;
-			};
-		case "Ultra":
-			%obj = new Item() {
-				dataBlock = "GemItemPlatinum_MBU";
-				rotate = 1;
-				static = 1;
-			};
-		default:
-			%obj = new Item() {
-				dataBlock = "GemItemPlatinum";
-				rotate = 1;
-				static = 1;
-			};
-		}
-	case "Random Color Gem":
-		switch$ (MissionInfo.game) {
-		case "PlatinumQuest":
-			%obj = new Item() {
-				dataBlock = "GemItem_PQ";
-				rotate = 1;
-				static = 1;
-			};
-		case "Ultra":
-			%obj = new Item() {
-				dataBlock = "GemItem_MBU";
-				rotate = 1;
-				static = 1;
-			};
-		default:
-			%obj = new Item() {
-				dataBlock = "GemItem";
-				rotate = 1;
-				static = 1;
-			};
-		}
-	case "Super Jump":
-		switch$ (MissionInfo.game) {
-		case "PlatinumQuest":
-			%obj = new Item() {
-				dataBlock = "SuperJumpItem_PQ";
-				rotate = 1;
-				static = 1;
-			};
-		case "Ultra":
-			%obj = new Item() {
-				dataBlock = "SuperJumpItem_MBU";
-				rotate = 1;
-				static = 1;
-			};
-		default:
-			%obj = new Item() {
-				dataBlock = "SuperJumpItem";
-				rotate = 1;
-				static = 1;
-			};
-		}
-	case "Super Speed":
-		switch$ (MissionInfo.game) {
-		case "PlatinumQuest":
-			%obj = new Item() {
-				dataBlock = "SuperSpeedItem_PQ";
-				rotate = 1;
-				static = 1;
-			};
-		case "Ultra":
-			%obj = new Item() {
-				dataBlock = "SuperSpeedItem_MBU";
-				rotate = 1;
-				static = 1;
-			};
-		default:
-			%obj = new Item() {
-				dataBlock = "SuperSpeedItem";
-				rotate = 1;
-				static = 1;
-			};
-		}
-	case "Super Bounce":
-		switch$ (MissionInfo.game) {
-		case "PlatinumQuest":
-			%obj = new Item() {
-				dataBlock = "SuperBounceItem_PQ";
-				rotate = 1;
-				static = 1;
-			};
-		case "Ultra":
-			%obj = new Item() {
-				dataBlock = "SuperBounceItem_MBU";
-				rotate = 1;
-				static = 1;
-			};
-		default:
-			%obj = new Item() {
-				dataBlock = "SuperBounceItem";
-				rotate = 1;
-				static = 1;
-			};
-		}
-	case "Time Travel":
-		switch$ (MissionInfo.game) {
-		case "PlatinumQuest":
-			%obj = new Item() {
-				dataBlock = "TimeTravelItem_PQ";
-				rotate = 1;
-				static = 1;
-			};
-		case "Ultra":
-			%obj = new Item() {
-				dataBlock = "TimeTravelItem_MBU";
-				rotate = 1;
-				static = 1;
-			};
-		case "Gold":
-			%obj = new Item() {
-				dataBlock = "TimeTravelItem";
-				rotate = 1;
-				static = 1;
-				skin = "mbg";
-			};
-		default:
-			%obj = new Item() {
-				dataBlock = "TimeTravelItem";
-				rotate = 1;
-				static = 1;
-			};
-		}
-	case "Time Penalty":
-		switch$ (MissionInfo.game) {
-		case "PlatinumQuest":
-			%obj = new Item() {
-				dataBlock = "TimePenaltyItem_PQ";
-				rotate = 1;
-				static = 1;
-			};
-		case "Gold":
-			%obj = new Item() {
-				dataBlock = "TimePenaltyItem";
-				rotate = 1;
-				static = 1;
-				skin = "mbgpenalty";
-			};
-		case "Ultra":
-			%obj = new Item() {
-				dataBlock = "TimePenaltyItem_MBU";
-				rotate = 1;
-				static = 1;
-			};
-		default:
-			%obj = new Item() {
-				dataBlock = "TimePenaltyItem";
-				rotate = 1;
-				static = 1;
-				skin = "penalty";
-			};
-		}
-	case "Shock Absorber":
-		switch$ (MissionInfo.game) {
-		case "PlatinumQuest":
-			%obj = new Item() {
-				dataBlock = "ShockAbsorberItem_PQ";
-				rotate = 1;
-				static = 1;
-			};
-		case "Ultra":
-			%obj = new Item() {
-				dataBlock = "ShockAbsorberItem_MBU";
-				rotate = 1;
-				static = 1;
-			};
-		default:
-			%obj = new Item() {
-				dataBlock = "ShockAbsorberItem";
-				rotate = 1;
-				static = 1;
-			};
-		}
-	case "Gyrocopter":
-		switch$ (MissionInfo.game) {
-		case "PlatinumQuest":
-			%obj = new Item() {
-				dataBlock = "HelicopterItem_PQ";
-				rotate = 1;
-				static = 1;
-			};
-		case "Ultra":
-			%obj = new Item() {
-				dataBlock = "HelicopterItem_MBU";
-				rotate = 1;
-				static = 1;
-			};
-		default:
-			%obj = new Item() {
-				dataBlock = "HelicopterItem";
-				rotate = 1;
-				static = 1;
-			};
-		}
-	case "Anti Gravity Item":
-		switch$ (MissionInfo.game) {
-		case "PlatinumQuest":
-			%obj = new Item() {
-				dataBlock = "AntiGravityItem_PQ";
-				rotate = 1;
-				static = 1;
-			};
-		case "Ultra":
-			%obj = new Item() {
-				dataBlock = "AntiGravityItem_MBU";
-				rotate = 1;
-				static = 1;
-			};
-		default:
-			%obj = new Item() {
-				dataBlock = "AntiGravityItem";
-				rotate = 1;
-				static = 1;
-			};
-		}
-	case "Start Pad":
-		switch$ (MissionInfo.game) {
-		case "PlatinumQuest":
-			%obj = new StaticShape() {
-				dataBlock = "StartPad_PQ";
-			};
-		case "Ultra":
-			%obj = new StaticShape() {
-				dataBlock = "StartPad_MBU";
-			};
-		case "Gold":
-			%obj = new StaticShape() {
-				dataBlock = "StartPad_MBG";
-			};
-		default:
-			%obj = new StaticShape() {
-				dataBlock = "StartPad";
-			};
-		}
-	case "End Pad":
-		switch$ (MissionInfo.game) {
-		case "PlatinumQuest":
-			%obj = new StaticShape() {
-				dataBlock = "EndPad_PQ";
-			};
-		case "Ultra":
-			%obj = new StaticShape() {
-				dataBlock = "EndPad_MBU";
-			};
-		case "Gold":
-			%obj = new StaticShape() {
-				dataBlock = "EndPad_MBG";
-			};
-		default:
-			%obj = new StaticShape() {
-				dataBlock = "EndPad";
-			};
-		}
-	case "Checkpoint":
-		switch$ (MissionInfo.game) {
-		case "PlatinumQuest":
-			%obj = new StaticShape() {
-				dataBlock = "Checkpoint_PQ";
-			};
-		case "Ultra":
-			if ($mbuchecknum == "") {  //Because of the CheckpointTrigger, we want each newly placed Checkpoint to have a different name, so that we "don't confuse" the CheckpointTriggers. ~Connie
-				$mbuchecknum = 1;
+		case "Red Gem":
+			switch$ (MissionInfo.game) {
+				case "PlatinumQuest": %db = "GemItemRed_PQ";
+				case "Ultra": %db = "GemItemRed_MBU";
+				default: %db = "GemItemRed";
+			}
+			%class = "Item";
+		case "Yellow Gem":
+			switch$ (MissionInfo.game) {
+				case "PlatinumQuest": %db = "GemItemYellow_PQ";
+				case "Ultra": %db = "GemItemYellow_MBU";
+				default: %db = "GemItemYellow";
+			}
+			%class = "Item";
+		case "Blue Gem":
+			switch$ (MissionInfo.game) {
+				case "PlatinumQuest": %db = "GemItemBlue_PQ";
+				case "Ultra": %db = "GemItemBlue_MBU";
+				default: %db = "GemItemBlue";
+			}
+			%class = "Item";
+		case "Platinum Gem":
+			switch$ (MissionInfo.game) {
+				case "PlatinumQuest": %db = "GemItemPlatinum_PQ";
+				case "Ultra": %db = "GemItemPlatinum_MBU";
+				default: %db = "GemItemPlatinum";
+			}
+			%class = "Item";
+		case "Random Color Gem":
+			switch$ (MissionInfo.game) {
+				case "PlatinumQuest": %db = "GemItem_PQ";
+				case "Ultra": %db = "GemItem_MBU";
+				default: %db = "GemItem";
+			}
+			%class = "Item";
+		case "Super Jump":
+			switch$ (MissionInfo.game) {
+				case "PlatinumQuest": %db = "SuperJumpItem_PQ";
+				case "Ultra": %db = "SuperJumpItem_MBU";
+				default: %db = "SuperJumpItem";
+			}
+			%class = "Item";
+		case "Super Speed":
+			switch$ (MissionInfo.game) {
+				case "PlatinumQuest": %db = "SuperSpeedItem_PQ";
+				case "Ultra": %db = "SuperSpeedItem_MBU";
+				default: %db = "SuperSpeedItem";
+			}
+			%class = "Item";
+		case "Super Bounce":
+			switch$ (MissionInfo.game) {
+				case "PlatinumQuest": %db = "SuperBounceItem_PQ";
+				case "Ultra": %db = "SuperBounceItem_MBU";
+				default: %db = "SuperBounceItem";
+			}
+			%class = "Item";
+		case "Time Travel":
+			switch$ (MissionInfo.game) {
+				case "PlatinumQuest": %db = "TimeTravelItem_PQ";
+				case "Ultra": %db = "TimeTravelItem_MBU";
+				case "Gold":
+					%db = "TimeTravelItem";
+					%skin = "mbg";
+				default: %db = "TimeTravelItem";
+			}
+			%class = "Item";
+		case "Time Penalty":
+			switch$ (MissionInfo.game) {
+				case "PlatinumQuest": %db = "TimePenaltyItem_PQ";
+				case "Ultra": %db = "TimePenaltyItem_MBU";
+				case "Gold":
+					%db = "TimePenaltyItem";
+					%skin = "mbgpenalty";
+				default:
+					%db = "TimePenaltyItem";
+					%skin = "penalty";
+			}
+			%class = "Item";
+		case "Shock Absorber":
+			switch$ (MissionInfo.game) {
+				case "PlatinumQuest": %db = "ShockAbsorberItem_PQ";
+				case "Ultra": %db = "ShockAbsorberItem_MBU";
+				default: %db = "ShockAbsorberItem";
+			}
+			%class = "Item";
+		case "Gyrocopter":
+			switch$ (MissionInfo.game) {
+				case "PlatinumQuest": %db = "HelicopterItem_PQ";
+				case "Ultra": %db = "HelicopterItem_MBU";
+				default: %db = "HelicopterItem";
+			}
+			%class = "Item";
+		case "Anti Gravity Item":
+			switch$ (MissionInfo.game) {
+				case "PlatinumQuest": %db = "AntiGravityItem_PQ";
+				case "Ultra": %db = "AntiGravityItem_MBU";
+				default: %db = "AntiGravityItem";
+			}
+			%class = "Item";
+		case "Start Pad":
+			switch$ (MissionInfo.game) {
+				case "PlatinumQuest": %db = "StartPad_PQ";
+				case "Ultra": %db = "StartPad_MBU";
+				case "Gold": %db = "StartPad_MBG";
+				default: %db = "StartPad";
+			}
+			%class = "StaticShape";
+		case "End Pad":
+			switch$ (MissionInfo.game) {
+				case "PlatinumQuest": %db = "EndPad_PQ";
+				case "Ultra": %db = "EndPad_MBU";
+				case "Gold": %db = "EndPad_MBG";
+				default: %db = "EndPad";
+			}
+			%class = "StaticShape";
+		case "Checkpoint":
+			switch$ (MissionInfo.game) {
+			case "PlatinumQuest":
+				%db = "Checkpoint_PQ";
+				%class = "StaticShape";
+			case "Ultra":
+				if ($mbuchecknum == "") {  //Because of the CheckpointTrigger, we want each newly placed Checkpoint to have a different name, so that we "don't confuse" the CheckpointTriggers. ~Connie
+					$mbuchecknum = 1;
+				} else {
+					$mbuchecknum += 1;
+				}
+
+				%checkpointname = "UltraCheckpoint" @ $mbuchecknum;
+				%obj = new StaticShape(%checkpointname) {
+					dataBlock = "Checkpoint_MBU";
+				};
+
+				%objchtrig = new Trigger() {           //For the MBU Checkpoint, we will need a CheckpointTrigger, seeing as touching the shape will not trigger the Checkpoint. ~Connie
+					dataBlock = "CheckpointTrigger";
+					polyhedron = "0 0 0 1 0 0 0 -1 0 0 0 1";
+					center = "1";
+					position = %obj.getPosition() + "-1 1 0";
+					scale = "2 2 1";
+					respawnPoint = "UltraCheckpoint" @ $mbuchecknum;
+				};
+
+				%objchtrig.setTransform("0 0 0 1 0 0 0");
+				$InstantGroup.add(%objchtrig);
+				EWorldEditor.clearSelection();
+				EWorldEditor.selectObject(%objchtrig);
+				EWorldEditor.dropSelection();
+			case "Gold":
+				if ($mbxpchecknum == "") {     //Same story here; see MBU Checkpoint. ~Connie
+					$mbxpchecknum = 1;
+				} else {
+					$mbxpchecknum += 1;
+				}
+
+				%checkpointname = "XPGoldCheckpoint" @ $mbxpchecknum;
+				%obj = new StaticShape(%checkpointname) {
+					dataBlock = "Checkpoint_MBXP";
+				};
+
+				%objchtrig = new Trigger() {     //Same here; see MBU Checkpoint. ~Connie
+					dataBlock = "CheckpointTrigger";
+					polyhedron = "0 0 0 1 0 0 0 -1 0 0 0 1";
+					center = "1";
+					respawnPoint = "XPGoldCheckpoint" @ $mbxpchecknum;
+				};
+
+				%objchtrig.setTransform("0 0 0 1 0 0 0");
+				$InstantGroup.add(%objchtrig);
+				EWorldEditor.clearSelection();
+				EWorldEditor.selectObject(%objchtrig);
+				EWorldEditor.dropSelection();
+			default:
+				%db = "Checkpoint";
+				%class = "StaticShape";
+			}
+		case "Tornado":
+			switch$ (MissionInfo.game) {
+				case "PlatinumQuest": %db = "Tornado_PQ";
+				case "Ultra": %db = "Tornado_MBM";
+				default: %db = "Tornado";
+			}
+			%class = "StaticShape";
+		case "Mine":
+			switch$ (MissionInfo.game) {
+				case "PlatinumQuest": %db = "LandMine_PQ";
+				default: %db = "LandMine";
+			}
+			%class = "StaticShape";
+		case "Nuke":
+			switch$ (MissionInfo.game) {
+				case "PlatinumQuest": %db = "Nuke_PQ";
+				default: %db = "Nuke";
+			}
+			%class = "StaticShape";
+		case "Bumper":
+			switch$ (MissionInfo.game) {
+				case "PlatinumQuest": %db = "RoundBumper_PQ";
+				case "Ultra":  %db = "RoundBumper_MBU";
+				default: %db = "RoundBumper";
+			}
+			%class = "StaticShape";
+		case "Triangle Bumper":
+			switch$ (MissionInfo.game) {
+				case "PlatinumQuest": %db = "TriangleBumper_PQ";
+				default: %db = "NukTriangleBumpere";
+			}
+			%class = "StaticShape";
+		case "Duct Fan":
+			switch$ (MissionInfo.game) {
+				case "PlatinumQuest": %db = "DuctFan_PQ";
+				case "Ultra":  %db = "DuctFan_MBU";
+				default: %db = "DuctFan";
+			}
+			%class = "StaticShape";
+		case "Trapdoor":
+			switch$ (MissionInfo.game) {
+				case "PlatinumQuest": %db = "Trapdoor_PQ";
+				case "Ultra": %db = "Trapdoor_MBU";
+				case "Gold": 
+					%db = "Trapdoor";
+					%skin = "skin1";
+				default: 
+					%db = "Trapdoor";
+					%skin = "base";
+			}
+			%class = "StaticShape";
+		case "Oil Slick":
+			%db = "OilSlick";
+			%class = "StaticShape";
+		case "Spawn Trigger":
+			%db = "SpawnTrigger";
+			%class = "Trigger";
+		case "Help Text Trigger":
+			%db = "HelpTrigger";
+			%class = "Trigger";
+		case "Out of Bounds Trigger":
+			%db = "OutofBoundsTrigger";
+			%class = "Trigger";
+		case "Teleport & Destination Triggers":
+			if ($desttrigidentif $= "") { //Works in the same way as Checkpoint placements with 2 objects. ~Connie
+				$desttrigidentif = 1;
 			} else {
-				$mbuchecknum += 1;
+				$desttrigidentif += 1;
 			}
 
-			%checkpointname = "UltraCheckpoint" @ $mbuchecknum;
-			%obj = new StaticShape(%checkpointname) {
-				dataBlock = "Checkpoint_MBU";
-			};
-
-			%objchtrig = new Trigger() {           //For the MBU Checkpoint, we will need a CheckpointTrigger, seeing as touching the shape will not trigger the Checkpoint. ~Connie
-				dataBlock = "CheckpointTrigger";
+			%obj = new Trigger() {
+				dataBlock = "TeleportTrigger";
 				polyhedron = "0 0 0 1 0 0 0 -1 0 0 0 1";
 				center = "1";
-				position = %obj.getPosition() + "-1 1 0";
-				scale = "2 2 1";
-				respawnPoint = "UltraCheckpoint" @ $mbuchecknum;
+				destination = "destination" @ $desttrigidentif;
 			};
 
-			%objchtrig.setTransform("0 0 0 1 0 0 0");
-			$InstantGroup.add(%objchtrig);
-			EWorldEditor.clearSelection();
-			EWorldEditor.selectObject(%objchtrig);
-			EWorldEditor.dropSelection();
-		case "Gold":
-			if ($mbxpchecknum == "") {     //Same story here; see MBU Checkpoint. ~Connie
-				$mbxpchecknum = 1;
-			} else {
-				$mbxpchecknum += 1;
-			}
-
-			%checkpointname = "XPGoldCheckpoint" @ $mbxpchecknum;
-			%obj = new StaticShape(%checkpointname) {
-				dataBlock = "Checkpoint_MBXP";
-			};
-
-			%objchtrig = new Trigger() {     //Same here; see MBU Checkpoint. ~Connie
-				dataBlock = "CheckpointTrigger";
+			%objdest = new Trigger("destination" @ $desttrigidentif) {
+				dataBlock = "DestinationTrigger";
 				polyhedron = "0 0 0 1 0 0 0 -1 0 0 0 1";
 				center = "1";
-				respawnPoint = "XPGoldCheckpoint" @ $mbxpchecknum;
 			};
 
-			%objchtrig.setTransform("0 0 0 1 0 0 0");
-			$InstantGroup.add(%objchtrig);
+			%objdest.setTransform("0 0 0 1 0 0 0");
+			$InstantGroup.add(%objdest);
 			EWorldEditor.clearSelection();
-			EWorldEditor.selectObject(%objchtrig);
+			EWorldEditor.selectObject(%objdest);
 			EWorldEditor.dropSelection();
-		default:
-			%obj = new StaticShape() {
-				dataBlock = "Checkpoint";
+		case "Marble Dummy":
+			%obj = new Marble("MarbleDummy") {
+				dataBlock = "DefaultMarble";
+				Controllable = "0";
+				client = "1";
+				powerUpData = "0";
 			};
-		}
-	case "Tornado":
-		switch$ (MissionInfo.game) {
-		case "PlatinumQuest":
-			%obj = new StaticShape() {
-				dataBlock = "Tornado_PQ";
+		case "Mega Marble":
+			%db = "MegaMarbleItem";
+			%class = "Item";
+		case "Ultra Blast":
+			%db = "BlastItem";
+			%class = "Item";
+		case "Bounds Trigger":
+			generateWorldBox();
+		case "Gem Group":
+			EWorldEditor.makeGemGroup();
+		case "Camera Marker":
+			EWorldEditor.createCameraMarker();
+		case "PathNode at Selection":
+			EWorldEditor.createPathNodeAtSelection();
+	}
+	switch$ (%class) {
+		case "Item":
+			%obj = new Item() {
+				dataBlock = %db;
+				static = 1;
+				rotate = 1;
 			};
-		case "Ultra":
+		case "StaticShape":
 			%obj = new StaticShape() {
-				dataBlock = "Tornado_MBM";
+				dataBlock = %db;
+				skin = %db;
 			};
-		default:
-			%obj = new StaticShape() {
-				dataBlock = "Tornado";
+		case "Trigger":
+			%obj = new Trigger() {
+				dataBlock = %db;
+				polyhedron = "0 0 0 1 0 0 0 -1 0 0 0 1";
 			};
-		}
-	case "Mine":
-		switch$ (MissionInfo.game) {
-		case "PlatinumQuest":
-			%obj = new StaticShape() {
-				dataBlock = "LandMine_PQ";
-			};
-		default:
-			%obj = new StaticShape() {
-				dataBlock = "LandMine";
-			};
-		}
-	case "Nuke":
-		switch$ (MissionInfo.game) {
-		case "PlatinumQuest":
-			%obj = new StaticShape() {
-				dataBlock = "Nuke_PQ";
-			};
-		default:
-			%obj = new StaticShape() {
-				dataBlock = "Nuke";
-			};
-		}
-	case "Bumper":
-		switch$ (MissionInfo.game) {
-		case "PlatinumQuest":
-			%obj = new StaticShape() {
-				dataBlock = "RoundBumper_PQ";
-			};
-		case "Ultra":
-			%obj = new StaticShape() {
-				dataBlock = "RoundBumper_MBU";
-			};
-		default:
-			%obj = new StaticShape() {
-				dataBlock = "RoundBumper";
-			};
-		}
-	case "Triangle Bumper":
-		switch$ (MissionInfo.game) {
-		case "PlatinumQuest":
-			%obj = new StaticShape() {
-				dataBlock = "TriangleBumper_PQ";
-			};
-		default:
-			%obj = new StaticShape() {
-				dataBlock = "TriangleBumper";
-			};
-		}
-	case "Duct Fan":
-		switch$ (MissionInfo.game) {
-		case "PlatinumQuest":
-			%obj = new StaticShape() {
-				dataBlock = "DuctFan_PQ";
-			};
-		case "Ultra":
-			%obj = new StaticShape() {
-				dataBlock = "DuctFan_MBU";
-			};
-		default:
-			%obj = new StaticShape() {
-				dataBlock = "DuctFan";
-			};
-		}
-	case "Trapdoor":
-		switch$ (MissionInfo.game) {
-		case "PlatinumQuest":
-			%obj = new StaticShape() {
-				dataBlock = "Trapdoor_PQ";
-				resetTime = 5000;
-			};
-		case "Ultra":
-			%obj = new StaticShape() {
-				dataBlock = "Trapdoor_MBU";
-				resetTime = 5000;
-			};
-		case "Gold":
-			%obj = new StaticShape() {
-				dataBlock = "Trapdoor";
-				resetTime = 5000;
-				skin = "skin1";
-			};
-		default:
-			%obj = new StaticShape() {
-				dataBlock = "Trapdoor";
-				resetTime = 5000;
-				skin = "base";
-			};
-		}
-	case "Oil Slick":
-		%obj = new StaticShape() {
-			dataBlock = "OilSlick";
-		};
-	case "Spawn Trigger":
-		%obj = new Trigger() {
-			dataBlock = "SpawnTrigger";
-			polyhedron = "0 0 0 1 0 0 0 -1 0 0 0 1";
-			center = "1";
-		};
-	case "Help Text Trigger":
-		%obj = new Trigger() {
-			dataBlock = "HelpTrigger";
-			polyhedron = "0 0 0 1 0 0 0 -1 0 0 0 1";
-			center = "1";
-			text = "Help Text";
-		};
-	case "Out of Bounds Trigger":
-		%obj = new Trigger() {
-			dataBlock = "OutofBoundsTrigger";
-			polyhedron = "0 0 0 1 0 0 0 -1 0 0 0 1";
-			center = "1";
-		};
-	case "Teleport & Destination Triggers":
-		if ($desttrigidentif $= "") { //Works in the same way as Checkpoint placements with 2 objects. ~Connie
-			$desttrigidentif = 1;
-		} else {
-			$desttrigidentif += 1;
-		}
-
-		%obj = new Trigger() {
-			dataBlock = "TeleportTrigger";
-			polyhedron = "0 0 0 1 0 0 0 -1 0 0 0 1";
-			center = "1";
-			destination = "destination" @ $desttrigidentif;
-		};
-
-		%objdest = new Trigger("destination" @ $desttrigidentif) {
-			dataBlock = "DestinationTrigger";
-			polyhedron = "0 0 0 1 0 0 0 -1 0 0 0 1";
-			center = "1";
-		};
-
-		%objdest.setTransform("0 0 0 1 0 0 0");
-		$InstantGroup.add(%objdest);
-		EWorldEditor.clearSelection();
-		EWorldEditor.selectObject(%objdest);
-		EWorldEditor.dropSelection();
-	case "Marble Dummy":
-		%obj = new Marble("MarbleDummy") {
-			dataBlock = "DefaultMarble";
-			Controllable = "0";
-			client = "1";
-			powerUpData = "0";
-		};
-	case "Mega Marble":
-		%obj = new Item() {
-			dataBlock = "MegaMarbleItem";
-			rotate = 1;
-			static = 1;
-		};
-	case "Ultra Blast":
-		%obj = new Item() {
-			dataBlock = "BlastItem";
-			rotate = 1;
-			static = 1;
-		};
-	case "Bounds Trigger":
-		generateWorldBox();
-	case "Gem Group":
-		EWorldEditor.makeGemGroup();
-	case "Camera Marker":
-		EWorldEditor.createCameraMarker();
-	case "PathNode at Selection":
-		EWorldEditor.createPathNodeAtSelection();
 	}
 	if (%obj != -1) {
 		%obj.setTransform("0 0 0 1 0 0 0");
@@ -1553,6 +1412,9 @@ function EditorMenuBar::onCreateMenuItemSelect(%this, %itemId, %item) {
 	}
 }
 
+/**
+ * @param {EditorMenuBar} %this
+ */
 function EditorMenuBar::onSpecialMenuItemSelect(%this, %itemId, %item) {
 	switch$ (%item) {
 	case "Make GemGroup":
@@ -1579,6 +1441,9 @@ function EditorMenuBar::onSpecialMenuItemSelect(%this, %itemId, %item) {
 	}
 }
 
+/**
+ * @param {EditorGui} %this
+ */
 function EditorGui::setEditor(%this, %editor) {
 	EditorMenuBar.setMenuItemBitmap("Window", %this.currentEditor, -1);
 	EditorMenuBar.setMenuItemBitmap("Window", %editor, 0);
@@ -1629,6 +1494,9 @@ function EditorGui::setEditor(%this, %editor) {
 	}
 }
 
+/**
+ * @param {ETerrainEditor} %this
+ */
 function ETerrainEditor::setPaintMaterial(%this, %matIndex) {
 	ETerrainEditor.paintMaterial = EPainter.mat[%matIndex];
 
@@ -1644,6 +1512,9 @@ function ETerrainEditor::setPaintMaterial(%this, %matIndex) {
 	}
 }
 
+/**
+ * @param {ETerrainEditor} %this
+ */
 function ETerrainEditor::changeMaterial(%this, %matIndex) {
 	EPainter.matIndex = %matIndex;
 	getLoadFilename("*.png\t*.jpg", EPainterChangeMat, "~/data/terrains");
@@ -1665,6 +1536,9 @@ function EPainterChangeMat(%file) {
 	("ETerrainMaterialPaint" @ EPainter.matIndex).performClick();
 }
 
+/**
+ * @param {EPainter} %this
+ */
 function EPainter::setup(%this) {
 	EditorMenuBar.onActionMenuItemSelect(0, "Paint Material");
 	%mats = ETerrainEditor.getTerrainMaterials();
@@ -1688,6 +1562,9 @@ function EPainter::setup(%this) {
 	ETerrainMaterialPaint0.performClick();
 }
 
+/**
+ * @param {EditorGui} %this
+ */
 function EditorGui::getHelpPage(%this) {
 	switch$ (%this.currentEditor) {
 	case "World Editor" or "World Editor Inspector" or "World Editor Creator":
@@ -1695,6 +1572,9 @@ function EditorGui::getHelpPage(%this) {
 	}
 }
 
+/**
+ * @param {EWorldEditor} %this
+ */
 function EWorldEditor::dropSelection(%this) {
 	if (%this.dropType $= "toGround")
 		%this.dropAtGround();
@@ -1706,6 +1586,9 @@ function EWorldEditor::dropSelection(%this) {
 	}
 }
 
+/**
+ * @param {EditorGui} %this
+ */
 function EditorGui::onWake(%this) {
 	if ($pref::Input::ControlDevice $= "Joystick") {
 		JoystickMap.push();
@@ -1716,11 +1599,15 @@ function EditorGui::onWake(%this) {
 	%this.setEditor(%this.currentEditor);
 
 	EMovingObjectsCheck.setValue($Server::MovingObjectsActive);
+	ESnappingCheck.setValue($WEpref::newsnapToGrid);
 
 	//Wait so the canvas size aligns correctly
 	EWorldEditor.schedule(10, buildSpecial);
 }
 
+/**
+ * @param {EditorGui} %this
+ */
 function EditorGui::onSleep(%this) {
 	EditorMap.pop();
 	MoveMap.pop();
@@ -1733,10 +1620,17 @@ function EditorGui::onSleep(%this) {
 	}
 }
 
+/**
+ * @param {EditorTree} %this
+ */
 function EditorTree::init(%this) {
 	%this.open(MissionGroup);
 }
 
+/**
+ * @param {EditorTree} %this
+ * @param {SimObject} %obj
+ */
 function EditorTree::onInspect(%this, %obj) {
 	EditorInspector.inspector.inspect(%obj, EWorldEditor.descriptiveFieldNames);
 	EditorInspector.object = %obj;
@@ -1744,21 +1638,99 @@ function EditorTree::onInspect(%this, %obj) {
 	InspectorNameEdit.setValue(%obj.getName());
 }
 
+/**
+ * @param {EditorTree} %this
+ */
+function EditorTree::onObjectDeleteCompleted(%this)
+{
+   EWorldEditor.copySelection();
+   EWorldEditor.deleteSelection();
+}
+
+/**
+ * @param {EditorTree} %this
+ */
+function EditorTree::onClearSelected(%this)
+{
+   WorldEditor.clearSelection();
+}
+
+/**
+ * @param {EditorTree} %this
+ */
+function EditorTree::onAddSelection(%this, %obj)
+{
+   EWorldEditor.selectObject(%obj);
+}
+/**
+ * @param {EditorTree} %this
+ */
+function EditorTree::onRemoveSelection(%this, %obj)
+{
+   EWorldEditor.unselectObject(%obj);
+}
+
+/**
+ * @param {EditorTree} %this
+ * @param {SimObject} %obj
+ */
 function EditorTree::onSelect(%this, %obj) {
 	if (%obj.getName() $= "MissionInfo") {
 		emibutton();
 		return;
 	}
 
+	if (EWorldEditor.lastSelectionSource !$= "EditorTree") {
+		EWorldEditor.clearSelection();
+	}
 	EWorldEditor.selectObject(%obj);
+	EditorInspector.inspector.inspect(%obj);
 	EWorldEditor.buildSpecial();
+
+	EWorldEditor.lastSelectionSource = "EditorTree";
 }
 
+/**
+ * @param {EditorTree} %this
+ */
 function EditorTree::onUnselect(%this, %obj) {
 	EWorldEditor.unselectObject(%obj);
 	EWorldEditor.buildSpecial();
 }
 
+/**
+ * @param {EditorTree} %this
+ * @param {SimObject} %obj
+ * @param {SimGroup} %oldGroup
+ * @param {SimGroup} %newGroup
+ */
+function EditorTree::onObjectMoved(%this, %obj, %oldGroup, %newGroup) {
+	switch$ (%obj.getClassName()) {
+		case "PathedInterior":
+			/** @type {PathedInterior} */
+			%obj.refreshPath();
+			%obj.onMissionReset();
+		case "Path":
+			for(%i = 0; (%obj = %oldGroup.getObject(%i)) != -1; %i++) {
+				if(%obj.getClassName() $= "PathedInterior") {
+					/** @type {PathedInterior} */
+					%obj.refreshPath();
+					%obj.onMissionReset();
+				}
+			}
+			for(%i = 0; (%obj = %newGroup.getObject(%i)) != -1; %i++) {
+				if(%obj.getClassName() $= "PathedInterior") {
+					/** @type {PathedInterior} */
+					%obj.refreshPath();
+					%obj.onMissionReset();
+				}
+			}
+	}
+}
+
+/**
+ * @param {EditorTree} %this
+ */
 function EditorTree::onDefineIcons(%this) {
 	EditorTree.buildIconTable(
 		"platinum/core/editor/default:" @
@@ -1799,14 +1771,21 @@ function EditorTree::onDefineIcons(%this) {
 // Functions
 //------------------------------------------------------------------------------
 
+/**
+ * @param {WorldEditor} %this
+ */
 function WorldEditor::createSubs(%this) {
 	for (%i = 0; %i < %this.getSelectionSize(); %i++) {
 		%obj = %this.getSelectedObject(%i);
 		if (%obj.getClassName() $= "InteriorInstance")
+			/** @type {InteriorInstance} */
 			%obj.magicButton();
 	}
 }
 
+/**
+ * @param {WorldEditor} %this
+ */
 function WorldEditor::init(%this) {
 	// add objclasses which we do not want to collide with
 	%this.ignoreObjClass(Sky);
@@ -1843,37 +1822,54 @@ function WorldEditor::init(%this) {
 
 //------------------------------------------------------------------------------
 
+/**
+ * @param {WorldEditor} %this
+ * @param {SceneObject} %obj
+ */
 function WorldEditor::onDblClick(%this, %obj) {
 	// Commented out because making someone double click to do this is stupid
 	// and has the possibility of moving hte object
 
 	//Inspector.inspect(%obj);
 	//InspectorNameEdit.setValue(%obj.getName());
+	%this.onClick(%obj);
 }
 
+/**
+ * @param {WorldEditor} %this
+ * @param {SceneObject} %obj
+ */
 function WorldEditor::onClick(%this, %obj) {
 	EditorInspector.inspector.inspect(%obj, EWorldEditor.descriptiveFieldNames);
 	EditorInspector.object = %obj;
 	ECreateSubsBtn.setVisible(%obj.getClassName() $= "InteriorInstance");
 	InspectorNameEdit.setValue(%obj.getName());
 	EWorldEditor.buildSpecial();
+	EWorldEditor.lastSelectionSource = "WorldEditor";
 
 	%this.checkDeselect();
 }
 
-function onEditorDrag() {
-	for (%i = 0; %i < EWorldEditor.getSelectionSize(); %i ++) {
-		%obj = EWorldEditor.getSelectedObject(%i);
+//function onEditorDrag() {
+//	for (%i = 0; %i < EWorldEditor.getSelectionSize(); %i ++) {
+//		%obj = EWorldEditor.getSelectedObject(%i);
+//
+//		//Do something with it
+//		%obj.onEditorDrag();
+//	}
+//}
 
-		//Do something with it
-		%obj.onEditorDrag();
-	}
+/**
+ * @param {SimObject} %this
+ */
+function SimObject::onEditorSetTransform(%this) {
+	if(%this == EditorInspector.inspector.object)
+		EditorInspector.inspector.updateTransforms();
 }
 
-function SimObject::onEditorDrag(%this) {
-	//Stub
-}
-
+/**
+ * @param {WorldEditor} %this
+ */
 function WorldEditor::checkDeselect(%this) {
 	cancel(%this.deselectSch);
 	%this.deselectSch = %this.schedule(100, checkDeselect);
@@ -1887,10 +1883,23 @@ function WorldEditor::checkDeselect(%this) {
 	}
 }
 
+/**
+ * @param {WorldEditor} %this
+ */
+function WorldEditor::onUnselectAll(%this) {
+	%this.buildSpecial();
+}
+
+/**
+ * @param {EWorldEditor} %this
+ */
 function EWorldEditor::onUnselectAll(%this) {
 	%this.buildSpecial();
 }
 
+/**
+ * @param {EWorldEditor} %this
+ */
 function EWorldEditor::onPaste(%this) {
 	//Select the pasted object if we have one
 	if (%this.getSelectionSize() > 0) {
@@ -1913,26 +1922,44 @@ function EWorldEditor::onPaste(%this) {
 
 //------------------------------------------------------------------------------
 
+/**
+ * @param {WorldEditor} %this
+ */
 function WorldEditor::export(%this) {
 	getSaveFilename("~/editor/*.mac", %this @ ".doExport", "selection.mac");
 }
 
+/**
+ * @param {WorldEditor} %this
+ */
 function WorldEditor::doExport(%this, %file) {
 	missionGroup.save("~/editor/" @ %file, true);
 }
 
+/**
+ * @param {WorldEditor} %this
+ */
 function WorldEditor::import(%this) {
 	getLoadFilename("~/editor/*.mac", %this @ ".doImport");
 }
 
+/**
+ * @param {WorldEditor} %this
+ */
 function WorldEditor::doImport(%this, %file) {
 	exec("~/editor/" @ %file);
 }
 
+/**
+ * @param {WorldEditor} %this
+ */
 function WorldEditor::onGuiUpdate(%this, %text) {
 
 }
 
+/**
+ * @param {WorldEditor} %this
+ */
 function WorldEditor::getSelectionLockCount(%this) {
 	%ret = 0;
 	for (%i = 0; %i < %this.getSelectionSize(); %i++) {
@@ -1943,6 +1970,9 @@ function WorldEditor::getSelectionLockCount(%this) {
 	return %ret;
 }
 
+/**
+ * @param {WorldEditor} %this
+ */
 function WorldEditor::getSelectionHiddenCount(%this) {
 	%ret = 0;
 	for (%i = 0; %i < %this.getSelectionSize(); %i++) {
@@ -1953,6 +1983,9 @@ function WorldEditor::getSelectionHiddenCount(%this) {
 	return %ret;
 }
 
+/**
+ * @param {WorldEditor} %this
+ */
 function WorldEditor::dropCameraToSelection(%this) {
 	if (%this.getSelectionSize() == 0)
 		return;
@@ -1969,6 +2002,9 @@ function WorldEditor::dropCameraToSelection(%this) {
 }
 
 // * pastes the selection at the same place (used to move obj from a group to another)
+/**
+ * @param {WorldEditor} %this
+ */
 function WorldEditor::moveSelectionInPlace(%this) {
 	%saveDropType = %this.dropType;
 	%this.dropType = "atCentroid";
@@ -1978,6 +2014,9 @@ function WorldEditor::moveSelectionInPlace(%this) {
 	%this.dropType = %saveDropType;
 }
 
+/**
+ * @param {WorldEditor} %this
+ */
 function WorldEditor::addSelectionToAddGroup(%this) {
 	for (%i = 0; %i < %this.getSelectionSize(); %i++) {
 		%obj = %this.getSelectedObject(%i);
@@ -1986,10 +2025,14 @@ function WorldEditor::addSelectionToAddGroup(%this) {
 
 }
 // resets the scale and rotation on the selection set
+/**
+ * @param {WorldEditor} %this
+ */
 function WorldEditor::resetTransforms(%this) {
 	%this.addUndoState();
 
 	for (%i = 0; %i < %this.getSelectionSize(); %i++) {
+		/** @type {SceneObject} */
 		%obj = %this.getSelectedObject(%i);
 		%transform = %obj.getTransform();
 
@@ -2005,6 +2048,9 @@ function WorldEditor::resetTransforms(%this) {
 }
 
 
+/**
+ * @param {WorldEditorToolbarDlg} %this
+ */
 function WorldEditorToolbarDlg::init(%this) {
 	WorldEditorInspectorCheckBox.setValue(WorldEditorToolFrameSet.isMember("EditorToolInspectorGui"));
 	WorldEditorMissionAreaCheckBox.setValue(WorldEditorToolFrameSet.isMember("EditorToolMissionAreaGui"));
@@ -2012,6 +2058,39 @@ function WorldEditorToolbarDlg::init(%this) {
 	WorldEditorCreatorCheckBox.setValue(WorldEditorToolFrameSet.isMember("EditorToolCreatorGui"));
 }
 
+/**
+ * @param {Array} %node
+ */
+function compressSingleFolderChains(%node) {
+	if (!isObject(%node) || !%node.isMethod("getSize"))
+		return;
+
+	while (%node.getSize() == 1) {
+		%sub = %node.getEntry(0);
+		
+		if (!isObject(%sub) || !%sub.isMethod("getSize"))
+			break;
+
+		%node.name = %node.name @ " / " @ %sub.name;
+		
+		%subCount = %sub.getSize();
+		%node.clear();
+		for (%i = 0; %i < %subCount; %i++) {
+			%node.addEntry(%sub.getEntry(%i));
+		}
+	}
+
+	%count = %node.getSize();
+	for (%i = 0; %i < %count; %i++) {
+		%child = %node.getEntry(%i);
+		if (isObject(%child) && %child.isMethod("getSize"))
+			compressSingleFolderChains(%child);
+	}
+}
+
+/**
+ * @param {Creator} %this
+ */
 function Creator::init(%this) {
 	%this.clear();
 
@@ -2052,6 +2131,7 @@ function Creator::init(%this) {
 		%file = findNextFile("*.dif");
 	}
 	recurseSort(%base, sortNameOrArray);
+	compressSingleFolderChains(%base);
 
 	// ---------- SHAPES - add in all the shapes now...
 	%base = Array("TreeNode");
@@ -2081,6 +2161,7 @@ function Creator::init(%this) {
 		}
 	}
 	recurseSort(%base, sortNameOrArray);
+	//compressSingleFolders(%base);
 
 	// ---------- Static Shapes
 	%base = Array("TreeNode");
@@ -2115,74 +2196,343 @@ function Creator::init(%this) {
 	}
 
 	recurseSort(%base, sortNameOrArray);
+	compressSingleFolderChains(%base);
 
 	// *** OBJECTS - do the objects now...
-	// Mission/Environment only got 1 code each remaining in them so we'll show those.
-	// See below to see which code we left in each bit.
+	// Group names
 	%objGroup[0] = "Environment";
 	%objGroup[1] = "Mission";
 	%objGroup[2] = "System";
-	//%objGroup[3] = "AI";
 
-	%Environment_Item[0] = "Sky";
-	%Environment_Item[1] = "Sun";
-	%Environment_Item[2] = "LightningTorque";
-	%Environment_Item[3] = "Water";
-	%Environment_Item[4] = "Terrain";
-	%Environment_Item[5] = "AudioEmitter";
-	%Environment_Item[6] = "Precipitation";
-	%Environment_Item[7]  = "ParticleEmitter";
-	%Environment_Item[8]  = "fxSunLight";
-	%Environment_Item[9] = "fxLight";
+	// Environment items
+	%objCount[0] = -1;
+	%objItem[0, %objCount[0]++] = "Sky";
+	%objItem[0, %objCount[0]++] = "Sun";
+	%objItem[0, %objCount[0]++] = "LightningTorque";
+	%objItem[0, %objCount[0]++] = "Water";
+	%objItem[0, %objCount[0]++] = "Terrain";
+	%objItem[0, %objCount[0]++] = "AudioEmitter";
+	%objItem[0, %objCount[0]++] = "Precipitation";
+	%objItem[0, %objCount[0]++] = "ParticleEmitter";
+	%objItem[0, %objCount[0]++] = "fxSunLight";
+	%objItem[0, %objCount[0]++] = "fxLight";
 
-//   %Mission_Item[0] = "MissionArea";
-//   %Mission_Item[1] = "Marker";
-// We don't use the above anymore, so the one below does not need to be in that order anymore.
-//   %Mission_Item[2] = "Trigger";
-//   %Mission_Item[3] = "PhysicalZone";
-//   %Mission_Item[4] = "Camera";
-	//%Mission_Item[5] = "GameType";
-	//%Mission_Item[6] = "Forcefield";
-	%Mission_Item[0] = "MissionArea";
-	%Mission_Item[1] = "Marker";
-	%Mission_Item[2] = "Trigger";
-	%Mission_Item[3] = "Camera";
+	// Mission items
+	%objCount[1] = -1;
+	%objItem[1, %objCount[1]++] = "MissionArea";
+	%objItem[1, %objCount[1]++] = "Marker";
+	%objItem[1, %objCount[1]++] = "Trigger";
+	%objItem[1, %objCount[1]++] = "Camera";
 
-	%System_Item[0] = "SimGroup";
-	%System_Item[1] = "Path";
+	// System items
+	%objCount[2] = -1;
+	%objItem[2, %objCount[2]++] = "SimGroup";
 
-	//%AI_Item[0] = "Objective";
-	//%AI_Item[1] = "NavigationGraph";
-
-	// objects group
+	// objects group 
 	%base = Array("TreeNode");
 	%base.name = "Mission Objects";
 	%groups.addEntry(%base);
 
-	// create 'em
-	for (%i = 0; %objGroup[%i] !$= ""; %i++) {
+	// Create groups and populate them
+	for (%i = 0; %i <= 2; %i++) {
 		%grp = Array("TreeNode");
 		%grp.name = %objGroup[%i];
 		%base.addEntry(%grp);
-
-		%groupTag = "%" @ %objGroup[%i] @ "_Item";
-
-		%done = false;
-		for (%j = 0; !%done; %j++) {
-			eval("%itemTag = " @ %groupTag @ %j @ ";");
-			if (%itemTag $= "")
-				%done = true;
-			else
-				%grp.addEntry(%itemTag TAB "build" TAB %itemTag);
+		for (%j = 0; %j <= %objCount[%i]; %j++) {
+			%item = %objItem[%i, %j];
+			%grp.addEntry(%item TAB "build" TAB %item);
 		}
 	}
 
-	%this.recurseInsert(%groups, 0);
+	// ---------- PATHED INTERIORS
+	%base = Array("TreeNode");
+	%base.name = "Pathed Interiors";
+	%groups.addEntry(%base);
 
-	//Clean up
+	// Group names
+	%objGroup[0] = "Marble Blast Gold";
+	%objGroup[1] = "Marble Blast Platinum";
+	%objGroup[2] = "Marble Blast Ultra";
+	%objGroup[3] = "PlatinumQuest";
+
+	// MBG MPs
+	%objCount[0] = -1;
+	%objItem[0, %objCount[0]++] = "a-maze-ing slider" TAB "platinum/data/interiors_mbg/advanced/a-maze-ing.dif" TAB 10;
+	%objItem[0, %objCount[0]++] = "a-maze-ing wall 1" TAB "platinum/data/interiors_mbg/advanced/a-maze-ing.dif" TAB 0;
+	%objItem[0, %objCount[0]++] = "a-maze-ing wall 2" TAB "platinum/data/interiors_mbg/advanced/a-maze-ing.dif" TAB 1;
+	%objItem[0, %objCount[0]++] = "a-maze-ing wall 3" TAB "platinum/data/interiors_mbg/advanced/a-maze-ing.dif" TAB 2;
+	%objItem[0, %objCount[0]++] = "a-maze-ing wall 4" TAB "platinum/data/interiors_mbg/advanced/a-maze-ing.dif" TAB 3;
+	%objItem[0, %objCount[0]++] = "a-maze-ing wall 5" TAB "platinum/data/interiors_mbg/advanced/a-maze-ing.dif" TAB 4;
+	%objItem[0, %objCount[0]++] = "a-maze-ing wall 6" TAB "platinum/data/interiors_mbg/advanced/a-maze-ing.dif" TAB 6;
+	%objItem[0, %objCount[0]++] = "a-maze-ing wall 7" TAB "platinum/data/interiors_mbg/advanced/a-maze-ing.dif" TAB 8;
+	%objItem[0, %objCount[0]++] = "acrobat launcher 1" TAB "platinum/data/interiors_mbg/addon/acrobat1.dif" TAB 0;
+	%objItem[0, %objCount[0]++] = "acrobat launcher 2" TAB "platinum/data/interiors_mbg/addon/acrobat1.dif" TAB 1;
+	%objItem[0, %objCount[0]++] = "battlements door" TAB "platinum/data/interiors_mbg/addon/battlements.dif" TAB 0;
+	%objItem[0, %objCount[0]++] = "battlements elevator" TAB "platinum/data/interiors_mbg/addon/battlements.dif" TAB 1;
+	%objItem[0, %objCount[0]++] = "battlements log" TAB "platinum/data/interiors_mbg/addon/battlements.dif" TAB 4;
+	%objItem[0, %objCount[0]++] = "compass slider" TAB "platinum/data/interiors_mbg/intermediate/compass_points.dif" TAB 0;
+	%objItem[0, %objCount[0]++] = "daedalus elevator" TAB "platinum/data/interiors_mbg/addon/daedalus1.dif" TAB 0;
+	%objItem[0, %objCount[0]++] = "darwin's bumper" TAB "platinum/data/interiors_mbg/addon/darwin.dif" TAB 1;
+	%objItem[0, %objCount[0]++] = "darwin's platform" TAB "platinum/data/interiors_mbg/addon/darwin.dif" TAB 0;
+	%objItem[0, %objCount[0]++] = "freeway cars" TAB "platinum/data/interiors_mbg/intermediate/highway.dif" TAB 9;
+	%objItem[0, %objCount[0]++] = "freeway road 1" TAB "platinum/data/interiors_mbg/intermediate/highway.dif" TAB 19;
+	%objItem[0, %objCount[0]++] = "freeway road 2" TAB "platinum/data/interiors_mbg/intermediate/highway.dif" TAB 22;
+	%objItem[0, %objCount[0]++] = "freeway truck 1" TAB "platinum/data/interiors_mbg/intermediate/highway.dif" TAB 1;
+	%objItem[0, %objCount[0]++] = "freeway truck 2" TAB "platinum/data/interiors_mbg/intermediate/highway.dif" TAB 5;
+	%objItem[0, %objCount[0]++] = "freeway truck 3" TAB "platinum/data/interiors_mbg/intermediate/highway.dif" TAB 27;
+	%objItem[0, %objCount[0]++] = "gauntlet bumper" TAB "platinum/data/interiors_mbg/intermediate/gauntlet.dif" TAB 0;
+	%objItem[0, %objCount[0]++] = "grand finale elevator" TAB "platinum/data/interiors_mbg/beginner/beginner_finish.dif" TAB 0;
+	%objItem[0, %objCount[0]++] = "grand finale platform" TAB "platinum/data/interiors_mbg/beginner/beginner_finish.dif" TAB 2;
+	%objItem[0, %objCount[0]++] = "great divide elevator 1" TAB "platinum/data/interiors_mbg/intermediate/greatdivide.dif" TAB 0;
+	%objItem[0, %objCount[0]++] = "great divide elevator 2" TAB "platinum/data/interiors_mbg/intermediate/greatdivide.dif" TAB 4;
+	%objItem[0, %objCount[0]++] = "great divide elevator 3" TAB "platinum/data/interiors_mbg/intermediate/greatdivide.dif" TAB 1;
+	%objItem[0, %objCount[0]++] = "great divide elevator 4" TAB "platinum/data/interiors_mbg/intermediate/greatdivide.dif" TAB 2;
+	%objItem[0, %objCount[0]++] = "great divide elevator 5" TAB "platinum/data/interiors_mbg/advanced/greatdivide2.dif" TAB 0;
+	%objItem[0, %objCount[0]++] = "great divide elevator 6" TAB "platinum/data/interiors_mbg/advanced/greatdivide2.dif" TAB 3;
+	%objItem[0, %objCount[0]++] = "great divide elevator 7" TAB "platinum/data/interiors_mbg/advanced/greatdivide2.dif" TAB 6;
+	%objItem[0, %objCount[0]++] = "great divide elevator 8" TAB "platinum/data/interiors_mbg/advanced/greatdivide2.dif" TAB 8;
+	%objItem[0, %objCount[0]++] = "hoops finish ramp 1" TAB "platinum/data/interiors_mbg/beginner/hoops.dif" TAB 6;
+	%objItem[0, %objCount[0]++] = "hoops finish ramp 2" TAB "platinum/data/interiors_mbg/beginner/hoops.dif" TAB 5;
+	%objItem[0, %objCount[0]++] = "hoops finish ramp 3" TAB "platinum/data/interiors_mbg/beginner/hoops.dif" TAB 4;
+	%objItem[0, %objCount[0]++] = "hoops sandpath 1" TAB "platinum/data/interiors_mbg/beginner/hoops.dif" TAB 0;
+	%objItem[0, %objCount[0]++] = "hoops sandpath 2" TAB "platinum/data/interiors_mbg/beginner/hoops.dif" TAB 1;
+	%objItem[0, %objCount[0]++] = "hoops sandpath 3" TAB "platinum/data/interiors_mbg/beginner/hoops.dif" TAB 2;
+	%objItem[0, %objCount[0]++] = "incline lift" TAB "platinum/data/interiors_mbg/advanced/thrillride.dif" TAB 0;
+	%objItem[0, %objCount[0]++] = "marble playground platform" TAB "platinum/data/interiors_mbg/beginner/beginner_playground.dif" TAB 0;
+	%objItem[0, %objCount[0]++] = "marbletris I cool2" TAB "platinum/data/interiors_mbg/intermediate/marbletris.dif" TAB 2;
+	%objItem[0, %objCount[0]++] = "marbletris I neutral2" TAB "platinum/data/interiors_mbg/intermediate/marbletris.dif" TAB 8;
+	%objItem[0, %objCount[0]++] = "marbletris I warm1" TAB "platinum/data/interiors_mbg/intermediate/marbletris.dif" TAB 7;
+	%objItem[0, %objCount[0]++] = "marbletris O neutral2" TAB "platinum/data/interiors_mbg/intermediate/marbletris.dif" TAB 1;
+	%objItem[0, %objCount[0]++] = "marbletris O warm2" TAB "platinum/data/interiors_mbg/intermediate/marbletris.dif" TAB 17;
+	%objItem[0, %objCount[0]++] = "marbletris S cool1" TAB "platinum/data/interiors_mbg/intermediate/marbletris.dif" TAB 14;
+	%objItem[0, %objCount[0]++] = "marbletris T cool1" TAB "platinum/data/interiors_mbg/intermediate/marbletris.dif" TAB 15;
+	%objItem[0, %objCount[0]++] = "marbletris T cool2" TAB "platinum/data/interiors_mbg/intermediate/marbletris.dif" TAB 0;
+	%objItem[0, %objCount[0]++] = "marbletris T neutral1" TAB "platinum/data/interiors_mbg/intermediate/marbletris.dif" TAB 4;
+	%objItem[0, %objCount[0]++] = "marbletris T neutral2" TAB "platinum/data/interiors_mbg/intermediate/marbletris.dif" TAB 12;
+	%objItem[0, %objCount[0]++] = "marbletris T warm1" TAB "platinum/data/interiors_mbg/intermediate/marbletris.dif" TAB 16;
+	%objItem[0, %objCount[0]++] = "marbletris Z warm2" TAB "platinum/data/interiors_mbg/intermediate/marbletris.dif" TAB 3;
+	%objItem[0, %objCount[0]++] = "money tree elevator" TAB "platinum/data/interiors_mbg/intermediate/tree.dif" TAB 0;
+	%objItem[0, %objCount[0]++] = "money tree launcher" TAB "platinum/data/interiors_mbg/intermediate/tree.dif" TAB 1;
+	%objItem[0, %objCount[0]++] = "money tree leaf" TAB "platinum/data/interiors_mbg/intermediate/tree.dif" TAB 2;
+	%objItem[0, %objCount[0]++] = "moon basket" TAB "platinum/data/interiors_mbg/advanced/tothemoon.dif" TAB 0;
+	%objItem[0, %objCount[0]++] = "moon slider" TAB "platinum/data/interiors_mbg/advanced/tothemoon.dif" TAB 10;
+	%objItem[0, %objCount[0]++] = "moon wall 1" TAB "platinum/data/interiors_mbg/advanced/tothemoon.dif" TAB 2;
+	%objItem[0, %objCount[0]++] = "moon wall 2" TAB "platinum/data/interiors_mbg/advanced/tothemoon.dif" TAB 3;
+	%objItem[0, %objCount[0]++] = "moon wall 3" TAB "platinum/data/interiors_mbg/advanced/tothemoon.dif" TAB 4;
+	%objItem[0, %objCount[0]++] = "moon wall 4" TAB "platinum/data/interiors_mbg/advanced/tothemoon.dif" TAB 1;
+	%objItem[0, %objCount[0]++] = "natural platform 1" TAB "platinum/data/interiors_mbg/addon/selection0.dif" TAB 0;
+	%objItem[0, %objCount[0]++] = "natural platform 2" TAB "platinum/data/interiors_mbg/addon/selection0.dif" TAB 1;
+	%objItem[0, %objCount[0]++] = "obstacle course bumper" TAB "platinum/data/interiors_mbg/intermediate/obstacle_course1.dif" TAB 0;
+	%objItem[0, %objCount[0]++] = "obstacle course riser" TAB "platinum/data/interiors_mbg/intermediate/obstacle_course1.dif" TAB 3;
+	%objItem[0, %objCount[0]++] = "ordeal bumper" TAB "platinum/data/interiors_mbg/addon/ordeal0.dif" TAB 0;
+	%objItem[0, %objCount[0]++] = "ordeal platform" TAB "platinum/data/interiors_mbg/addon/ordeal0.dif" TAB 3;
+	%objItem[0, %objCount[0]++] = "ordeal riser" TAB "platinum/data/interiors_mbg/addon/ordeal0.dif" TAB 5;
+	%objItem[0, %objCount[0]++] = "party platform" TAB "platinum/data/interiors_mbg/beginner/platformparty.dif" TAB 0;
+	%objItem[0, %objCount[0]++] = "pathway bumper" TAB "platinum/data/interiors_mbg/addon/pathways.dif" TAB 4;
+	%objItem[0, %objCount[0]++] = "pathway elevator" TAB "platinum/data/interiors_mbg/addon/pathways.dif" TAB 0;
+	%objItem[0, %objCount[0]++] = "pinball button 1" TAB "platinum/data/interiors_mbg/addon/pinball0.dif" TAB 0;
+	%objItem[0, %objCount[0]++] = "pinball button 2" TAB "platinum/data/interiors_mbg/addon/pinball0.dif" TAB 6;
+	%objItem[0, %objCount[0]++] = "pinball flipper L" TAB "platinum/data/interiors_mbg/addon/pinball0.dif" TAB 1;
+	%objItem[0, %objCount[0]++] = "pinball flipper R" TAB "platinum/data/interiors_mbg/addon/pinball0.dif" TAB 2;
+	%objItem[0, %objCount[0]++] = "pinball launcher 1" TAB "platinum/data/interiors_mbg/addon/pinball0.dif" TAB 4;
+	%objItem[0, %objCount[0]++] = "pinball launcher 2" TAB "platinum/data/interiors_mbg/addon/pinball0.dif" TAB 3;
+	%objItem[0, %objCount[0]++] = "pinball wall 1" TAB "platinum/data/interiors_mbg/addon/pinball0.dif" TAB 5;
+	%objItem[0, %objCount[0]++] = "pinball wall 2" TAB "platinum/data/interiors_mbg/addon/pinball0.dif" TAB 9;
+	%objItem[0, %objCount[0]++] = "siege launcher" TAB "platinum/data/interiors_mbg/addon/siege.dif" TAB 0;
+	%objItem[0, %objCount[0]++] = "skyscraper elevator 0.5x0.5" TAB "platinum/data/interiors_mbg/intermediate/skyscraper.dif" TAB 11;
+	%objItem[0, %objCount[0]++] = "skyscraper elevator 0.5x2" TAB "platinum/data/interiors_mbg/intermediate/skyscraper.dif" TAB 15;
+	%objItem[0, %objCount[0]++] = "skyscraper elevator 1x1" TAB "platinum/data/interiors_mbg/intermediate/skyscraper.dif" TAB 6;
+	%objItem[0, %objCount[0]++] = "skyscraper elevator 2x1" TAB "platinum/data/interiors_mbg/intermediate/skyscraper.dif" TAB 8;
+	%objItem[0, %objCount[0]++] = "skyscraper elevator 2x2" TAB "platinum/data/interiors_mbg/intermediate/skyscraper.dif" TAB 0;
+	%objItem[0, %objCount[0]++] = "skyscraper elevator 2x4" TAB "platinum/data/interiors_mbg/intermediate/skyscraper.dif" TAB 4;
+	%objItem[0, %objCount[0]++] = "survival bumper" TAB "platinum/data/interiors_mbg/advanced/survival.dif" TAB 1;
+	%objItem[0, %objCount[0]++] = "survival platform" TAB "platinum/data/interiors_mbg/advanced/survival.dif" TAB 0;
+	%objItem[0, %objCount[0]++] = "tightrope lift 1" TAB "platinum/data/interiors_mbg/addon/tightrope.dif" TAB 0;
+	%objItem[0, %objCount[0]++] = "tightrope lift 2" TAB "platinum/data/interiors_mbg/addon/tightrope.dif" TAB 1;
+	%objItem[0, %objCount[0]++] = "tightrope lift 3" TAB "platinum/data/interiors_mbg/addon/tightrope.dif" TAB 2;
+	%objItem[0, %objCount[0]++] = "tightrope lift 4" TAB "platinum/data/interiors_mbg/addon/tightrope.dif" TAB 3;
+	%objItem[0, %objCount[0]++] = "tower riser 1" TAB "platinum/data/interiors_mbg/addon/towermaze.dif" TAB 0;
+	%objItem[0, %objCount[0]++] = "tower riser 2" TAB "platinum/data/interiors_mbg/addon/towermaze.dif" TAB 1;
+	%objItem[0, %objCount[0]++] = "tower riser 3" TAB "platinum/data/interiors_mbg/addon/towermaze.dif" TAB 2;
+	%objItem[0, %objCount[0]++] = "tower riser 4" TAB "platinum/data/interiors_mbg/addon/towermaze.dif" TAB 3;
+	%objItem[0, %objCount[0]++] = "training elevator" TAB "platinum/data/interiors_mbg/beginner/training_elevator.dif" TAB 0;
+	%objItem[0, %objCount[0]++] = "training platform" TAB "platinum/data/interiors_mbg/beginner/training_platform.dif" TAB 0;
+	%objItem[0, %objCount[0]++] = "twisting block 1" TAB "platinum/data/interiors_mbg/advanced/twisting.dif" TAB 8;
+	%objItem[0, %objCount[0]++] = "twisting block 2" TAB "platinum/data/interiors_mbg/advanced/twisting.dif" TAB 11;
+	%objItem[0, %objCount[0]++] = "twisting block 3" TAB "platinum/data/interiors_mbg/advanced/twisting.dif" TAB 15;
+	%objItem[0, %objCount[0]++] = "twisting peg 1" TAB "platinum/data/interiors_mbg/advanced/twisting.dif" TAB 0;
+	%objItem[0, %objCount[0]++] = "twisting peg 2" TAB "platinum/data/interiors_mbg/advanced/twisting.dif" TAB 1;
+	%objItem[0, %objCount[0]++] = "twisting peg 3" TAB "platinum/data/interiors_mbg/advanced/twisting.dif" TAB 2;
+	%objItem[0, %objCount[0]++] = "twisting peg 4" TAB "platinum/data/interiors_mbg/advanced/twisting.dif" TAB 3;
+	%objItem[0, %objCount[0]++] = "twisting peg 5" TAB "platinum/data/interiors_mbg/advanced/twisting.dif" TAB 4;
+	%objItem[0, %objCount[0]++] = "twisting peg 6" TAB "platinum/data/interiors_mbg/advanced/twisting.dif" TAB 5;
+	%objItem[0, %objCount[0]++] = "twisting puck 1" TAB "platinum/data/interiors_mbg/advanced/twisting.dif" TAB 17;
+	%objItem[0, %objCount[0]++] = "twisting puck 2" TAB "platinum/data/interiors_mbg/advanced/twisting.dif" TAB 18;
+	%objItem[0, %objCount[0]++] = "twisting puck 3" TAB "platinum/data/interiors_mbg/advanced/twisting.dif" TAB 19;
+	%objItem[0, %objCount[0]++] = "twisting puck 4" TAB "platinum/data/interiors_mbg/advanced/twisting.dif" TAB 20;
+	%objItem[0, %objCount[0]++] = "twisting puck 5" TAB "platinum/data/interiors_mbg/advanced/twisting.dif" TAB 21;
+	%objItem[0, %objCount[0]++] = "twisting puck 6" TAB "platinum/data/interiors_mbg/advanced/twisting.dif" TAB 22;
+	%objItem[0, %objCount[0]++] = "twisting rock 1" TAB "platinum/data/interiors_mbg/advanced/twisting.dif" TAB 6;
+	%objItem[0, %objCount[0]++] = "twisting rock 2" TAB "platinum/data/interiors_mbg/advanced/twisting.dif" TAB 7;
+	%objItem[0, %objCount[0]++] = "wave block" TAB "platinum/data/interiors_mbg/intermediate/the_wave.dif" TAB 0;
+	%objItem[0, %objCount[0]++] = "wisp cylinder 1" TAB "platinum/data/interiors_mbg/advanced/willowisp.dif" TAB 0;
+	%objItem[0, %objCount[0]++] = "wisp cylinder 2" TAB "platinum/data/interiors_mbg/advanced/willowisp.dif" TAB 2;
+	%objItem[0, %objCount[0]++] = "wisp cylinder 3" TAB "platinum/data/interiors_mbg/advanced/willowisp.dif" TAB 4;
+	
+	// MBP MPs
+	%objCount[1] = -1;
+	%objItem[1, %objCount[1]++] = "ascent platform" TAB "platinum/data/interiors_MBP/TimelyAscent.dif" TAB 0;
+	%objItem[1, %objCount[1]++] = "cardcaddy's fence" TAB "platinum/data/interiors_MBP/Cardcaddy'sDiamondCollection.dif" TAB 39;
+	%objItem[1, %objCount[1]++] = "cardcaddy's launcher" TAB "platinum/data/interiors_MBP/Cardcaddy'sDiamondCollection.dif" TAB 0;
+	%objItem[1, %objCount[1]++] = "carpet launcher" TAB "platinum/data/interiors_MBP/FrictionalAscent.dif" TAB 0;
+	%objItem[1, %objCount[1]++] = "despair bumper block 1" TAB "platinum/data/interiors_mbp/Despair.dif" TAB 1;
+	%objItem[1, %objCount[1]++] = "despair bumper block 2" TAB "platinum/data/interiors_mbp/Despair.dif" TAB 5;
+	%objItem[1, %objCount[1]++] = "despair platform" TAB "platinum/data/interiors_mbp/Despair.dif" TAB 0;
+	%objItem[1, %objCount[1]++] = "don't jump bumper" TAB "platinum/data/interiors_MBP/Don'tJump.dif" TAB 0;
+	%objItem[1, %objCount[1]++] = "eternity bumper block" TAB "platinum/data/interiors_MBP/RollingToEternity.dif" TAB 1;
+	%objItem[1, %objCount[1]++] = "mmg launcher" TAB "platinum/data/interiors_MBP/MMG.dif" TAB 0;
+	%objItem[1, %objCount[1]++] = "morph 1x1" TAB "platinum/data/interiors_MBP/morphmp1.dif" TAB 0;
+	%objItem[1, %objCount[1]++] = "morph arrow" TAB "platinum/data/interiors_MBP/morphmp11.dif" TAB 0;
+	%objItem[1, %objCount[1]++] = "morph beams" TAB "platinum/data/interiors_MBP/morphmp10.dif" TAB 0;
+	%objItem[1, %objCount[1]++] = "morph carrier 1" TAB "platinum/data/interiors_MBP/morphmp8.dif" TAB 0;
+	%objItem[1, %objCount[1]++] = "morph carrier 2" TAB "platinum/data/interiors_MBP/morphmp9.dif" TAB 0;
+	%objItem[1, %objCount[1]++] = "morph end" TAB "platinum/data/interiors_MBP/morphmp5.dif" TAB 0;
+	%objItem[1, %objCount[1]++] = "morph maze" TAB "platinum/data/interiors_MBP/morphmp2.dif" TAB 0;
+	%objItem[1, %objCount[1]++] = "morph playground" TAB "platinum/data/interiors_MBP/morphmp4.dif" TAB 0;
+	%objItem[1, %objCount[1]++] = "morph secret" TAB "platinum/data/interiors_MBP/morphmp7.dif" TAB 0;
+	%objItem[1, %objCount[1]++] = "morph slide" TAB "platinum/data/interiors_MBP/morphmp12.dif" TAB 0;
+	%objItem[1, %objCount[1]++] = "morph tower" TAB "platinum/data/interiors_MBP/morphmp3.dif" TAB 0;
+	%objItem[1, %objCount[1]++] = "mtm 1x1" TAB "platinum/data/interiors_MBP/MasteringTheMarble.dif" TAB 0;
+	%objItem[1, %objCount[1]++] = "mtm block" TAB "platinum/data/interiors_MBP/MasteringTheMarble.dif" TAB 2;
+	%objItem[1, %objCount[1]++] = "nukesweeper secret" TAB "platinum/data/interiors_MBP/NukesweeperRevisited.dif" TAB 0;
+	%objItem[1, %objCount[1]++] = "platform race 2 elevator" TAB "platinum/data/interiors_MBP/PlatformRace2.dif" TAB 0;
+	%objItem[1, %objCount[1]++] = "platform race elevator" TAB "platinum/data/interiors_MBP/PlatformRace.dif" TAB 0;
+	%objItem[1, %objCount[1]++] = "platform race trim" TAB "platinum/data/interiors_MBP/PlatformRace.dif" TAB 1;
+	%objItem[1, %objCount[1]++] = "quaked path obstacle" TAB "platinum/data/interiors_MBP/mbp_quakedpath.dif" TAB 1;
+	%objItem[1, %objCount[1]++] = "quaked path" TAB "platinum/data/interiors_MBP/mbp_quakedpath.dif" TAB 0;
+	%objItem[1, %objCount[1]++] = "rltw step" TAB "platinum/data/interiors_MBP/RollLikeTheWind.dif" TAB 0;
+	%objItem[1, %objCount[1]++] = "sandstorm 1x1 hot" TAB "platinum/data/interiors_MBP/mbp_SandStorm.dif" TAB 2;
+	%objItem[1, %objCount[1]++] = "sandstorm 1x1 hot2" TAB "platinum/data/interiors_MBP/mbp_SandStorm.dif" TAB 4;
+	%objItem[1, %objCount[1]++] = "sandstorm 1x1 hot3" TAB "platinum/data/interiors_MBP/mbp_SandStorm.dif" TAB 5;
+	%objItem[1, %objCount[1]++] = "sandstorm 1x1 hot4" TAB "platinum/data/interiors_MBP/mbp_SandStorm.dif" TAB 3;
+	%objItem[1, %objCount[1]++] = "sandstorm launcher" TAB "platinum/data/interiors_MBP/mbp_SandStorm.dif" TAB 6;
+	%objItem[1, %objCount[1]++] = "sandstorm sand" TAB "platinum/data/interiors_MBP/mbp_SandStorm.dif" TAB 0;
+	%objItem[1, %objCount[1]++] = "sandstorm trim" TAB "platinum/data/interiors_MBP/mbp_SandStorm.dif" TAB 1;
+	%objItem[1, %objCount[1]++] = "space station button" TAB "platinum/data/interiors_mbp/SpaceStation.dif" TAB 4;
+	%objItem[1, %objCount[1]++] = "space station carrier 1" TAB "platinum/data/interiors_mbp/SpaceStation.dif" TAB 2;
+	%objItem[1, %objCount[1]++] = "space station carrier 2" TAB "platinum/data/interiors_mbp/SpaceStation.dif" TAB 3;
+	%objItem[1, %objCount[1]++] = "space station carrier 3" TAB "platinum/data/interiors_mbp/SpaceStation.dif" TAB 14;
+	%objItem[1, %objCount[1]++] = "space station ship" TAB "platinum/data/interiors_mbp/SpaceStation.dif" TAB 7;
+	%objItem[1, %objCount[1]++] = "space station slider 1" TAB "platinum/data/interiors_mbp/SpaceStation.dif" TAB 1;
+	%objItem[1, %objCount[1]++] = "space station slider 2" TAB "platinum/data/interiors_mbp/SpaceStation.dif" TAB 8;
+	%objItem[1, %objCount[1]++] = "space station wall" TAB "platinum/data/interiors_mbp/SpaceStation.dif" TAB 5;
+	%objItem[1, %objCount[1]++] = "space station wedge" TAB "platinum/data/interiors_mbp/SpaceStation.dif" TAB 0;
+	%objItem[1, %objCount[1]++] = "speed attack platform" TAB "platinum/data/interiors_MBP/SpeedAttack2.dif" TAB 0;
+	%objItem[1, %objCount[1]++] = "stamina bumper block 1" TAB "platinum/data/interiors_MBP/mbp_stamina.dif" TAB 5;
+	%objItem[1, %objCount[1]++] = "stamina bumper block 2" TAB "platinum/data/interiors_MBP/mbp_stamina.dif" TAB 9;
+	%objItem[1, %objCount[1]++] = "stamina carrier" TAB "platinum/data/interiors_MBP/mbp_stamina.dif" TAB 11;
+	%objItem[1, %objCount[1]++] = "stamina platform 1" TAB "platinum/data/interiors_MBP/mbp_stamina.dif" TAB 3;
+	%objItem[1, %objCount[1]++] = "stamina platform 2" TAB "platinum/data/interiors_MBP/mbp_stamina.dif" TAB 7;
+	%objItem[1, %objCount[1]++] = "stamina slope" TAB "platinum/data/interiors_MBP/mbp_stamina.dif" TAB 2;
+	%objItem[1, %objCount[1]++] = "stamina step" TAB "platinum/data/interiors_MBP/mbp_stamina.dif" TAB 0;
+	%objItem[1, %objCount[1]++] = "strategy climb platform" TAB "platinum/data/interiors_MBP/mbp_strategyclimb.dif" TAB 3;
+	%objItem[1, %objCount[1]++] = "strategy climb slider" TAB "platinum/data/interiors_MBP/mbp_strategyclimb.dif" TAB 0;
+	%objItem[1, %objCount[1]++] = "training towers ferry" TAB "platinum/data/interiors_MBP/TrainingTowers.dif" TAB 0;
+	%objItem[1, %objCount[1]++] = "trig 1x1" TAB "platinum/data/interiors_MBP/mbp_benslvl.dif" TAB 4;
+	%objItem[1, %objCount[1]++] = "trig blocker 1" TAB "platinum/data/interiors_MBP/mbp_benslvl.dif" TAB 6;
+	%objItem[1, %objCount[1]++] = "trig blocker 2" TAB "platinum/data/interiors_MBP/mbp_benslvl.dif" TAB 2;
+	%objItem[1, %objCount[1]++] = "trig blocker 3" TAB "platinum/data/interiors_MBP/mbp_benslvl.dif" TAB 8;
+	%objItem[1, %objCount[1]++] = "trig button 2" TAB "platinum/data/interiors_MBP/mbp_benslvl.dif" TAB 9;
+	%objItem[1, %objCount[1]++] = "trig cylinder" TAB "platinum/data/interiors_MBP/mbp_benslvl.dif" TAB 0;
+	%objItem[1, %objCount[1]++] = "trim platform" TAB "platinum/data/interiors_MBP/PlatformMayhem.dif" TAB 0;
+	%objItem[1, %objCount[1]++] = "tt training secret" TAB "platinum/data/interiors_MBP/TimeModTraining.dif" TAB 0;
+	%objItem[1, %objCount[1]++] = "ttotts blocker" TAB "platinum/data/interiors_MBP/TheTaleOfTheTallSkyscraper.dif" TAB 4;
+	%objItem[1, %objCount[1]++] = "ttotts carrier 1" TAB "platinum/data/interiors_MBP/TheTaleOfTheTallSkyscraper.dif" TAB 1;
+	%objItem[1, %objCount[1]++] = "ttotts carrier 2" TAB "platinum/data/interiors_MBP/TheTaleOfTheTallSkyscraper.dif" TAB 6;
+	%objItem[1, %objCount[1]++] = "ttotts carrier 3" TAB "platinum/data/interiors_MBP/TheTaleOfTheTallSkyscraper.dif" TAB 12;
+	%objItem[1, %objCount[1]++] = "ttotts carrier 4" TAB "platinum/data/interiors_MBP/TheTaleOfTheTallSkyscraper.dif" TAB 13;
+	%objItem[1, %objCount[1]++] = "ttotts carrier 5" TAB "platinum/data/interiors_MBP/TheTaleOfTheTallSkyscraper.dif" TAB 34;
+	%objItem[1, %objCount[1]++] = "ttotts carrier 6" TAB "platinum/data/interiors_MBP/TheTaleOfTheTallSkyscraper.dif" TAB 36;
+	%objItem[1, %objCount[1]++] = "ttotts carrier 7" TAB "platinum/data/interiors_MBP/TheTaleOfTheTallSkyscraper.dif" TAB 37;
+	%objItem[1, %objCount[1]++] = "ttotts extending wall" TAB "platinum/data/interiors_MBP/TheTaleOfTheTallSkyscraper.dif" TAB 0;
+	%objItem[1, %objCount[1]++] = "ttotts launcher" TAB "platinum/data/interiors_MBP/TheTaleOfTheTallSkyscraper.dif" TAB 18;
+	%objItem[1, %objCount[1]++] = "ttotts moving path" TAB "platinum/data/interiors_MBP/TheTaleOfTheTallSkyscraper.dif" TAB 17;
+	%objItem[1, %objCount[1]++] = "ttotts secret" TAB "platinum/data/interiors_MBP/TheTaleOfTheTallSkyscraper.dif" TAB 14;
+	%objItem[1, %objCount[1]++] = "ttotts slider 1" TAB "platinum/data/interiors_MBP/TheTaleOfTheTallSkyscraper.dif" TAB 2;
+	%objItem[1, %objCount[1]++] = "ttotts slider 2" TAB "platinum/data/interiors_MBP/TheTaleOfTheTallSkyscraper.dif" TAB 10;
+	%objItem[1, %objCount[1]++] = "ttotts slider 3" TAB "platinum/data/interiors_MBP/TheTaleOfTheTallSkyscraper.dif" TAB 16;
+	%objItem[1, %objCount[1]++] = "tttr carrier 1" TAB "platinum/data/interiors_MBP/TheTimeModifierRace.dif" TAB 0;
+	%objItem[1, %objCount[1]++] = "tttr carrier 2" TAB "platinum/data/interiors_MBP/TheTimeModifierRace.dif" TAB 1;
+	%objItem[1, %objCount[1]++] = "tttr carrier 3" TAB "platinum/data/interiors_MBP/TheTimeModifierRace.dif" TAB 2;
+	%objItem[1, %objCount[1]++] = "tttr carrier 4" TAB "platinum/data/interiors_MBP/TheTimeModifierRace.dif" TAB 3;
+	%objItem[1, %objCount[1]++] = "tunnel platform" TAB "platinum/data/interiors_MBP/TunnelVision.dif" TAB 0;
+	%objItem[1, %objCount[1]++] = "ultimate tree elevator" TAB "platinum/data/interiors_MBP/UltimateTree.dif" TAB 1;
+
+	// MBU MPs
+	%objCount[2] = -1;
+	%objItem[2, %objCount[2]++] = "acrobat launcher" TAB "platinum/data/interiors_mbu/advanced/acrobat.dif" TAB 0;
+	%objItem[2, %objCount[2]++] = "ascent platform" TAB "platinum/data/interiors_mbu/intermediate/ascend.dif" TAB 0;
+	%objItem[2, %objCount[2]++] = "battlements door" TAB "platinum/data/interiors_mbu/advanced/battlements.dif" TAB 0;
+	%objItem[2, %objCount[2]++] = "battlements elevator" TAB "platinum/data/interiors_mbu/advanced/battlements.dif" TAB 1;
+	%objItem[2, %objCount[2]++] = "battlements log" TAB "platinum/data/interiors_mbu/advanced/battlements.dif" TAB 2;
+	%objItem[2, %objCount[2]++] = "bridge platform" TAB "platinum/data/interiors_mbu/beginner/level_four.dif" TAB 0;
+	%objItem[2, %objCount[2]++] = "compass slider" TAB "platinum/data/interiors_mbu/intermediate/compasspoints.dif" TAB 0;
+	%objItem[2, %objCount[2]++] = "cube root elevator 1" TAB "platinum/data/interiors_mbu/advanced/cube.dif" TAB 0;
+	%objItem[2, %objCount[2]++] = "cube root elevator 2" TAB "platinum/data/interiors_mbu/advanced/cube.dif" TAB 1;
+	%objItem[2, %objCount[2]++] = "cube root elevator 3" TAB "platinum/data/interiors_mbu/advanced/cube.dif" TAB 4;
+	%objItem[2, %objCount[2]++] = "daedalus elevator" TAB "platinum/data/interiors_mbu/advanced/daedalus.dif" TAB 0;
+	%objItem[2, %objCount[2]++] = "endurance bumper" TAB "platinum/data/interiors_mbu/advanced/endurance.dif" TAB 1;
+	%objItem[2, %objCount[2]++] = "endurance platform" TAB "platinum/data/interiors_mbu/advanced/endurance.dif" TAB 0;
+	%objItem[2, %objCount[2]++] = "gauntlet bumper" TAB "platinum/data/interiors_mbu/intermediate/gauntlet.dif" TAB 0;
+	%objItem[2, %objCount[2]++] = "great divide elevator" TAB "platinum/data/interiors_mbu/intermediate/greatdivide2.dif" TAB 0;
+	%objItem[2, %objCount[2]++] = "moving up elevator" TAB "platinum/data/interiors_mbu/beginner/level_two.dif" TAB 0;
+	%objItem[2, %objCount[2]++] = "natural platform 1" TAB "platinum/data/interiors_mbu/advanced/natural_selection.dif" TAB 0;
+	%objItem[2, %objCount[2]++] = "natural platform 2" TAB "platinum/data/interiors_mbu/advanced/natural_selection.dif" TAB 1;
+	%objItem[2, %objCount[2]++] = "obstacle course bumper" TAB "platinum/data/interiors_mbu/intermediate/obstacle.dif" TAB 0;
+	%objItem[2, %objCount[2]++] = "obstacle course riser" TAB "platinum/data/interiors_mbu/intermediate/obstacle.dif" TAB 5;
+	%objItem[2, %objCount[2]++] = "ordeal bumper" TAB "platinum/data/interiors_mbu/advanced/ordeal.dif" TAB 0;
+	%objItem[2, %objCount[2]++] = "ordeal platform" TAB "platinum/data/interiors_mbu/advanced/ordeal.dif" TAB 3;
+	%objItem[2, %objCount[2]++] = "ordeal riser" TAB "platinum/data/interiors_mbu/advanced/ordeal.dif" TAB 4;
+	%objItem[2, %objCount[2]++] = "party platform" TAB "platinum/data/interiors_mbu/beginner/platformparty.dif" TAB 0;
+	%objItem[2, %objCount[2]++] = "schadenfreude bumper" TAB "platinum/data/interiors_mbu/advanced/schadenfreude.dif" TAB 4;
+	%objItem[2, %objCount[2]++] = "schadenfreude elevator" TAB "platinum/data/interiors_mbu/advanced/schadenfreude.dif" TAB 0;
+	%objItem[2, %objCount[2]++] = "skyscraper elevator 0.5x0.5 tall" TAB "platinum/data/interiors_mbu/intermediate/skyscraper.dif" TAB 11;
+	%objItem[2, %objCount[2]++] = "skyscraper elevator 0.5x0.5" TAB "platinum/data/interiors_mbu/intermediate/skyscraper.dif" TAB 12;
+	%objItem[2, %objCount[2]++] = "skyscraper elevator 1x1 tall" TAB "platinum/data/interiors_mbu/intermediate/skyscraper.dif" TAB 6;
+	%objItem[2, %objCount[2]++] = "skyscraper elevator 1x1" TAB "platinum/data/interiors_mbu/intermediate/skyscraper.dif" TAB 7;
+	%objItem[2, %objCount[2]++] = "skyscraper elevator 2x1" TAB "platinum/data/interiors_mbu/intermediate/skyscraper.dif" TAB 8;
+	%objItem[2, %objCount[2]++] = "skyscraper elevator 2x2" TAB "platinum/data/interiors_mbu/intermediate/skyscraper.dif" TAB 0;
+	%objItem[2, %objCount[2]++] = "skyscraper elevator 2x2" TAB "platinum/data/interiors_mbu/intermediate/skyscraper.dif" TAB 0;
+	%objItem[2, %objCount[2]++] = "skyscraper elevator 2x4" TAB "platinum/data/interiors_mbu/intermediate/skyscraper.dif" TAB 4;
+	%objItem[2, %objCount[2]++] = "skyscraper elevator 3x0.5" TAB "platinum/data/interiors_mbu/intermediate/skyscraper.dif" TAB 14;
+	%objItem[2, %objCount[2]++] = "survival bumper" TAB "platinum/data/interiors_mbu/advanced/survival.dif" TAB 1;
+	%objItem[2, %objCount[2]++] = "survival platform" TAB "platinum/data/interiors_mbu/advanced/survival.dif" TAB 0;
+	%objItem[2, %objCount[2]++] = "treehouse elevator 1" TAB "platinum/data/interiors_mbu/intermediate/treehouse.dif" TAB 0;
+	%objItem[2, %objCount[2]++] = "treehouse elevator 2" TAB "platinum/data/interiors_mbu/intermediate/treehouse.dif" TAB 1;
+	%objItem[2, %objCount[2]++] = "treehouse elevator 3" TAB "platinum/data/interiors_mbu/intermediate/treehouse.dif" TAB 5;
+
+	// PQ MPs
+	%objCount[3] = -1;
+
+	for (%i = 0; %i <= 3; %i++) {
+		%grp = Array("TreeNode");
+		%grp.name = %objGroup[%i];
+		%base.addEntry(%grp);
+		for (%j = 0; %j <= %objCount[%i]; %j++) {
+			%item = %objItem[%i, %j];
+			%grp.addEntry(getField(%item, 0) TAB "pathedinterior" TAB %item);
+		}
+	}
+
+	// ------- Finalize
+	%this.recurseInsert(%groups, 0);
 	%groups.recurseDelete();
 }
 
+/**
+ * @param {Creator} %this
+ * @param {Array} %array
+ */
 function Creator::recurseInsert(%this, %array, %parentId) {
 	%count = %array.getSize();
 	for (%i = 0; %i < %count; %i ++) {
@@ -2196,6 +2546,9 @@ function Creator::recurseInsert(%this, %array, %parentId) {
 	}
 }
 
+/**
+ * @returns {InteriorInstance}
+ */
 function createInterior(%name) {
 	%obj = new InteriorInstance() {
 		position = "0 0 0";
@@ -2206,6 +2559,9 @@ function createInterior(%name) {
 	return (%obj);
 }
 
+/**
+ * @param {Creator} %this
+ */
 function Creator::onAction(%this) {
 //   %this.currentSel = -1;
 //   %this.currentRoot = -1;
@@ -2230,6 +2586,9 @@ function Creator::onAction(%this) {
 	commandToServer('Create', %action, %rest);
 }
 
+/**
+ * @param {Creator} %this
+ */
 function Creator::create(%this, %obj) {
 	if (%obj == -1 || %obj == 0)
 		return;
@@ -2244,25 +2603,62 @@ function Creator::create(%this, %obj) {
 	EWorldEditor.dropSelection();
 }
 
+/**
+ * @param {GameConnection} %client
+ */
 function serverCmdCreate(%client, %type, %value) {
 	switch$ (%type) {
-	case "interior":
-		%obj = createInterior(%value);
-	case "create":
-		%data = (getField(%value, 1));
-		//("GemItemRed")::create("GemItemRed");
-		echo("(nameToId(\"" @ expandEscape(%data) @ "\")).create(\"" @ expandEscape(getField(%value, 1)) @ "\");");
-		%obj = eval("(nameToId(\"" @ expandEscape(%data) @ "\")).create(\"" @ expandEscape(getField(%value, 1)) @ "\");");
-	case "TSStatic":
-		%obj = TSStatic::create(%value);
-	case "build":
-		ObjectBuilderGui.call("build" @ %value);
+		case "interior":
+			%obj = createInterior(%value);
+		case "create":
+			%data = (getField(%value, 1));
+			//("GemItemRed")::create("GemItemRed");
+			echo("(nameToId(\"" @ expandEscape(%data) @ "\")).create(\"" @ expandEscape(getField(%value, 1)) @ "\");");
+			%obj = eval("(nameToId(\"" @ expandEscape(%data) @ "\")).create(\"" @ expandEscape(getField(%value, 1)) @ "\");");
+		case "TSStatic":
+			%obj = TSStatic::create(%value);
+		case "build":
+			ObjectBuilderGui.call("build" @ %value);
+		case "pathedinterior":
+			%obj = new SimGroup(MustChange_g) {
+				new Path() {
+					new Marker() {
+						position = "0 0 0";
+						seqNum = "0";
+						msToNext = "1000";
+						smoothingType = "Accelerate";
+					};
+					new Marker() {
+						position = "0 0 0";
+						seqNum = "1";
+						msToNext = "1000";
+						smoothingType = "Accelerate";
+					};
+				};
+				new PathedInterior(MustChange) {
+					position = "0 0 0";
+					rotation = "1 0 0 0";
+					scale = "1 1 1";
+					dataBlock = "PathedDefault";
+					interiorResource = getField(%value, 1);
+					interiorIndex = getField(%value, 2);
+					basePosition = "0 0 0";
+					baseRotation = "1 0 0 0";
+					baseScale = "1 1 1";
+						initialTargetPosition = "-1";
+				};
+			};
+			%mp = %obj.getObject(1);
+			syncMovingPlatforms();
+			%obj.getObject(0).update();
+			%offset = %mp.getWorldBoxCenter();
+			%mp.setTransform(VectorScale(%offset, -1));
 	}
 
 	if (%client.isHost()) {
 		%obj.setTransform(MatrixMultiply(getWords(%obj.getTransform(), 0, 2) SPC %client.gravityRot, "0 0 0 1 0 0 3.14159"));
 		EWorldEditor.clearSelection();
-		EWorldEditor.selectObject(%obj);
+		EWorldEditor.selectGroup(%obj);
 		if (EWorldEditor.dropType $= "toGround") {
 			EWorldEditor.dropType = "atCamera";
 			EWorldEditor.dropSelection();
@@ -2279,7 +2675,7 @@ function serverCmdCreate(%client, %type, %value) {
 	}
 }
 
-function clientCmdCreate(%syncId, %tries) {
+function clientCmdCreate(%syncId, %tries) { 
 	if (%tries > 20) {
 		MessageBoxOk("Could not create!", "There was an error creating the object!");
 		return;
@@ -2296,6 +2692,9 @@ function clientCmdCreate(%syncId, %tries) {
 	}
 }
 
+/**
+ * @param {Type} %client
+ */
 function serverCmdCreateItemUpdate(%client, %field, %value) {
 	%obj = %client.createItem;
 	if (!isObject(%obj))
@@ -2306,6 +2705,9 @@ function serverCmdCreateItemUpdate(%client, %field, %value) {
 	eval(%obj @ "." @ alphaNum(%field) @ " = \"" @ expandEscape(%value) @ "\";");
 }
 
+/**
+ * @returns {TSStatic}
+ */
 function TSStatic::create(%shapeName) {
 	%obj = new TSStatic() {
 		shapeName = %shapeName;
@@ -2313,22 +2715,11 @@ function TSStatic::create(%shapeName) {
 	return (%obj);
 }
 
+/**
+ * @param {TSStatic} %this
+ */
 function TSStatic::damage(%this) {
 	// prevent console error spam
-}
-
-function TerraformerGui::init(%this) {
-	TerraformerHeightfieldGui.init();
-	TerraformerTextureGui.init();
-}
-
-function TerraformerGui::onWake(%this) {
-	// Only the canvas level gui's get wakes, so udpate manually.
-	TerraformerTextureGui.update();
-}
-
-function TerraformerGui::onSleep(%this) {
-	%this.setPrefs();
 }
 
 $nextTextureId = 1;
@@ -2382,34 +2773,14 @@ function TextureInit() {
 	}
 }
 
+/**
+ * @param {TerraformerTextureGui} %this
+ */
 function TerraformerTextureGui::refresh(%this) {
 }
 
 
 //--------------------------------------
-function Texture_material_menu::onSelect(%this, %id, %text) {
-	%this.setText("Materials");
-
-	// FORMAT
-	//   material name
-	//   register
-	//     operation
-	//       name
-	//       tab name
-	//       register
-	//       distortion register
-	//       {field,value}, ...
-	//     operation
-	//       ...
-	Texture::saveMaterial();
-	Texture::hideTab();
-	%id = Texture::addMaterial(%text @ "\t" @ $nextTextureRegister++);
-
-	if (%id != -1) {
-		Texture_material.setSelectedById(%id);
-		Texture::addOperation("Fractal Distortion\ttab_DistortMask\t" @ $nextTextureRegister++ @ "\t0\tdmask_interval\t20\tdmask_rough\t0\tdmask_seed\t" @ terraFormer.generateSeed() @ "\tdmask_filter\t0.00000 0.00000 0.13750 0.487500 0.86250 1.00000 1.00000");
-	}
-}
 
 
 function Texture::addMaterialTexture() {
@@ -2430,6 +2801,9 @@ function addLoadedMaterial(%file) {
 }
 
 //--------------------------------------
+/**
+ * @param {Texture_material} %this
+ */
 function Texture_material::onSelect(%this, %id, %text) {
 	Texture::saveMaterial();
 	if (%id != $selectedMaterial) {
@@ -2451,6 +2825,9 @@ function Texture_material::onSelect(%this, %id, %text) {
 
 
 //--------------------------------------
+/**
+ * @param {Texture_operation_menu} %this
+ */
 function Texture_operation_menu::onSelect(%this, %id, %text) {
 	%this.setText("Placement Operations");
 	%id = -1;
@@ -2482,6 +2859,9 @@ function Texture_operation_menu::onSelect(%this, %id, %text) {
 
 
 //--------------------------------------
+/**
+ * @param {Texture_operation} %this
+ */
 function Texture_operation::onSelect(%this, %id, %text) {
 	Texture::saveOperation();
 	if (%id !$= $selectedTextureOperation) {
@@ -2909,6 +3289,9 @@ function Texture::showTab(%id) {
 
 $TerraformerHeightfieldDir = "common/editor/heightScripts";
 
+/**
+ * @param {tab_Blend} %this
+ */
 function tab_Blend::reset(%this) {
 	blend_option.clear();
 	blend_option.add("Add", 0);
@@ -2918,6 +3301,9 @@ function tab_Blend::reset(%this) {
 	blend_option.add("Multiply", 4);
 }
 
+/**
+ * @param {tab_fBm} %this
+ */
 function tab_fBm::reset(%this) {
 	fBm_detail.clear();
 	fBm_detail.add("Very Low", 0);
@@ -2927,6 +3313,9 @@ function tab_fBm::reset(%this) {
 	fBm_detail.add("Very High", 4);
 }
 
+/**
+ * @param {tab_RMF} %this
+ */
 function tab_RMF::reset(%this) {
 	rmf_detail.clear();
 	rmf_detail.add("Very Low", 0);
@@ -2936,6 +3325,9 @@ function tab_RMF::reset(%this) {
 	rmf_detail.add("Very High", 4);
 }
 
+/**
+ * @param {tab_terrainFile} %this
+ */
 function tab_terrainFile::reset(%this) {
 	// update tab controls..
 	terrainFile_textList.clear();
@@ -3035,6 +3427,9 @@ function TerraformerInit() {
 }
 
 //--------------------------------------
+/**
+ * @param {Heightfield_options} %this
+ */
 function Heightfield_options::onSelect(%this, %_id, %text) {
 	Heightfield_options.setText("Operation");
 	%id = -1;
@@ -3182,6 +3577,9 @@ function Heightfield::eval(%id) {
 }
 
 //--------------------------------------
+/**
+ * @returns {GuiTextListCtrl}
+ */
 function Heightfield::add(%entry) {
 	Heightfield::saveTab();
 	Heightfield::hideTab();
@@ -3252,6 +3650,9 @@ function Heightfield::onDelete(%id) {
 
 
 //--------------------------------------
+/**
+ * @param {Heightfield_operation} %this
+ */
 function Heightfield_operation::onSelect(%this, %id, %text) {
 	Heightfield::saveTab();
 	Heightfield::hideTab();
@@ -3525,6 +3926,9 @@ function ExportHeightfield::onAction() {
 // Functions
 //------------------------------------------------------------------------------
 
+/**
+ * @param {TerrainEditor} %this
+ */
 function TerrainEditor::onGuiUpdate(%this, %text) {
 	%mouseBrushInfo = " (Mouse Brush) #: " @ getWord(%text, 0) @ "  avg: " @ getWord(%text, 1);
 	%selectionInfo = " (Selection) #: " @ getWord(%text, 2) @ "  avg: " @ getWord(%text, 3);
@@ -3535,11 +3939,17 @@ function TerrainEditor::onGuiUpdate(%this, %text) {
 	TESelectionInfo1.setValue(%selectionInfo);
 }
 
+/**
+ * @param {TerrainEditor} %this
+ */
 function TerrainEditor::offsetBrush(%this, %x, %y) {
 	%curPos = %this.getBrushPos();
 	%this.setBrushPos(getWord(%curPos, 0) + %x, getWord(%curPos, 1) + %y);
 }
 
+/**
+ * @param {TerrainEditor} %this
+ */
 function TerrainEditor::swapInLoneMaterial(%this, %name) {
 	// swapped?
 	if (%this.baseMaterialsSwapped $= "true") {
@@ -3562,10 +3972,16 @@ function TerrainEditor::swapInLoneMaterial(%this, %name) {
 //------------------------------------------------------------------------------
 
 
+/**
+ * @param {TELoadTerrainButton} %this
+ */
 function TELoadTerrainButton::onAction(%this) {
 	getLoadFilename("*.ter", %this @ ".gotFileName", "~/data/terrains");
 }
 
+/**
+ * @param {TELoadTerrainButton} %this
+ */
 function TELoadTerrainButton::gotFileName(%this, %name) {
 	//
 	%pos = "0 0 0";
@@ -3592,14 +4008,23 @@ function TELoadTerrainButton::gotFileName(%this, %name) {
 	ETerrainEditor.attachTerrain();
 }
 
+/**
+ * @param {TerrainEditorSettingsGui} %this
+ */
 function TerrainEditorSettingsGui::onWake(%this) {
 	TESoftSelectFilter.setValue(ETerrainEditor.softSelectFilter);
 }
 
+/**
+ * @param {TerrainEditorSettingsGui} %this
+ */
 function TerrainEditorSettingsGui::onSleep(%this) {
 	ETerrainEditor.softSelectFilter = TESoftSelectFilter.getValue();
 }
 
+/**
+ * @param {TESettingsApplyButton} %this
+ */
 function TESettingsApplyButton::onAction(%this) {
 	ETerrainEditor.softSelectFilter = TESoftSelectFilter.getValue();
 	ETerrainEditor.resetSelWeights(true);
@@ -3632,11 +4057,21 @@ function getPrefSetting(%pref, %default) {
 
 //------------------------------------------------------------------------------
 
+/**
+ * @param {Editor} %this
+ */
 function Editor::open(%this) {
+	$Game::Record = false; // Just...stop recording.
+	if ($Record::Recording) {
+		recordFinish();
+	}
+
 	// Load Prefs
 	EditorGui.getPrefs();
 
-	%this.prevContent = RootGui.getContent();
+	%prevContent = RootGui.getContent();
+	if (%prevContent !$= "EditorGui")
+		%this.prevContent = %prevContent;
 	RootGui.setContent(EditorGui);
 
 	$Editor::InEditor = true;
@@ -3647,6 +4082,9 @@ function Editor::open(%this) {
 	Mode::callback("onEditorOpened");
 }
 
+/**
+ * @param {Editor} %this
+ */
 function Editor::close(%this) {
 	// Save prefs
 	EditorGui.setPrefs();
@@ -3661,33 +4099,6 @@ function Editor::close(%this) {
 
 	ClientMode::callback("onEditorClosed");
 	Mode::callback("onEditorClosed");
-}
-
-//------------------------------------------------------------------------------
-
-// From now on, if your moving platform's PathedInterior does not have default position/rotation/scale values, their basePosition/Rotation/Scale equivalent(s) will automatically get set
-
-// This function will do the above. It allows the user to alter a moving platform in the editor, and have the changes actually be reflected in gameplay
-function updatePathedInteriorBaseTransforms() {
-	// We will find all of the MustChange groups (they should contain PathedInteriors)
-	for (%i = 0; %i < MissionGroup.getCount(); %i++) {
-		%obj = MissionGroup.getObject(%i); // Get the next object from MissionGroup
-		if (%obj.getName() $= "MustChange_g") { // Follow
-			// Now we'll search for a PathedInterior inside here
-			%count = %obj.getCount(); // Just so we can reuse %obj
-			for (%j = 0; %j < %count; %j++) {
-				%obk = %obj.getObject(%j); // Get the next object from the current MustChange group
-				if (%obk.getClassName() $= "PathedInterior") { // Check if it's a PathedInterior
-					if (%obk.position !$= "0 0 0")
-						%obk.basePosition = %obk.position;
-					if (%obk.rotation !$= "1 0 0 0")
-						%obk.baseRotation = %obk.rotation;
-					if (%obk.scale !$= "1 1 1")
-						%obk.baseScale = %obk.scale;
-				}
-			}
-		}
-	}
 }
 
 //------------------------------------------------------------------------------
@@ -3709,6 +4120,9 @@ function generateWorldBox() {
 	MissionGroup.add(Bounds);
 }
 
+/**
+ * @param {EWorldEditor} %this
+ */
 function EWorldEditor::makeGemGroup(%this) {
 	if (!isObject(GemGroups))
 		MissionGroup.add(new SimGroup(GemGroups));
@@ -3724,6 +4138,9 @@ function EWorldEditor::makeGemGroup(%this) {
 	}
 }
 
+/**
+ * @param {EWorldEditor} %this
+ */
 function EWorldEditor::destroyGemGroups(%this) {
 	if (%this.getSelectionSize()) {
 		for (%i = 0; %i < %this.getSelectionSize(); %i ++) {
@@ -3745,6 +4162,9 @@ function EWorldEditor::destroyGemGroups(%this) {
 	}
 }
 
+/**
+ * @param {EWorldEditor} %this
+ */
 function EWorldEditor::createCameraMarker(%this) {
 	if (!isObject(PathNodeGroup))
 		MissionGroup.add(new SimGroup(PathNodeGroup));
@@ -3774,8 +4194,12 @@ function EWorldEditor::createCameraMarker(%this) {
 	nameToId("CameraPath" @(%id - 1)).nextNode = %obj.getName();
 }
 
+/**
+ * @param {EWorldEditor} %this
+ */
 function EWorldEditor::createPathNodeAtSelection(%this) {
 	for (%i = 0; %i < %this.getSelectionSize(); %i++) {
+		/** @type {SceneObject} */
 		%iobj = %this.getSelectedObject(%i);
 		%obj = new StaticShape() {
 			position = %iobj.position;
@@ -3802,12 +4226,16 @@ function EWorldEditor::createPathNodeAtSelection(%this) {
 
 //-----------------------------------------------------------------------------
 
+/**
+ * @param {EWorldEditor} %this
+ */
 function EWorldEditor::dropAtGround(%this) {
 	%local = true;
 	%count = %this.getSelectionSize();
 	EWorldEditor.addUndoState();
 
 	for (%i = 0; %i < %count; %i++) {
+		/** @type {GameBase} */
 		%obj = %this.getSelectedObject(%i);
 		%db = %obj.getDatablock();
 		%drop = 0;
@@ -3831,58 +4259,84 @@ function EWorldEditor::dropAtGround(%this) {
 		if (%hit) {
 			%pos = vectorAdd(getWords(%hit, 1, 3), vectorScale(%uvec, (-1 * %drop)));
 			%obj.setTransform(%pos SPC getWords(%obj.getTransform(), 3, 6));
+			%obj.onEditorSetTransform();
 		}
 	}
 }
 
+/**
+ * @param {EWorldEditor} %this
+ */
 function EWorldEditor::rotateBy(%this, %rotation) {
 	%rotation = setWord(%rotation, 3, mDegToRad(getWord(%rotation, 3)));
 	%count = %this.getSelectionSize();
 
 	for (%i = 0; %i < %count; %i++) {
+		/** @type {SceneObject} */
 		%obj = %this.getSelectedObject(%i);
 
 		%trans = %obj.getTransform();
 		%obj.setTransform(getWords(%trans, 0, 2) SPC getWords(MatrixMultiply("0 0 0" SPC getWords(%trans, 3, 6), "0 0 0" SPC %rotation), 3, 6));
+		%obj.onEditorSetTransform();
 	}
 }
 
+/**
+ * @param {EWorldEditor} %this
+ */
 function EWorldEditor::roundCoords(%this) {
 	if (%this.getSelectionSize()) {
 		EWorldEditor.addUndoState();
 		for (%i = 0; %i < %this.getSelectionSize(); %i ++) {
+			/** @type {SceneObject} */
 			%obj = %this.getSelectedObject(%i);
 			%pos = %obj.position;
 			%pos = mRound(getWord(%pos, 0) / %this.mouseMoveScale) * %this.mouseMoveScale SPC mRound(getWord(%pos, 1) / %this.mouseMoveScale) * %this.mouseMoveScale SPC mRound(getWord(%pos, 2) / %this.mouseMoveScale) * %this.mouseMoveScale;
 			%obj.setTransform(%pos SPC getWords(%obj.getTransform(), 3, 6));
+			%obj.onEditorSetTransform();
 		}
 	}
 }
 
+/**
+ * @param {EWorldEditor} %this
+ */
 function EWorldEditor::dropandround(%this) {
 	EWorldEditor.roundCoords();
 	EWorldEditor.dropAtGround();
 }
 
+/**
+ * @param {EWorldEditor} %this
+ */
 function EWorldEditor::malign(%this) {
 	if (%this.getSelectionSize()) {
 		EWorldEditor.addUndoState();
 		for (%i = 0; %i < %this.getSelectionSize(); %i ++) {
+			/** @type {SceneObject} */
 			%obj = %this.getSelectedObject(%i);
 			%pos = %obj.position;
 			%pos = getWord(%pos, 0)+(-0.5+getRandom()) SPC getWord(%pos, 1)+(-0.5+getRandom()) / 2 SPC getWord(%pos, 2)+(-0.5+getRandom());
 			%obj.setTransform(%pos SPC getWords(%obj.getTransform(), 3, 6));
+			%obj.onEditorSetTransform();
 		}
 	}
 }
 
+/**
+ * @param {EWorldEditor} %this
+ */
 function EWorldEditor::skinSelection(%this) {
 	showSkinSelectionDlg(%this.getSelectedObject(0));
 }
 
+/**
+ * @param {EWorldEditor} %this
+ */
 function EWorldEditor::applySkin(%this, %skin) {
 	if (%this.getSelectionSize()) {
 		for (%i = 0; %i < %this.getSelectionSize(); %i ++) {
+			/** @type {ShapeBase} */
 			%obj = %this.getSelectedObject(%i);
 			%obj.inspectPreApply();
 
@@ -3897,6 +4351,9 @@ function EWorldEditor::applySkin(%this, %skin) {
 	}
 }
 
+/**
+ * @param {EWorldEditor} %this
+ */
 function EWorldEditor::groupSelection(%this) {
 	if (%this.getSelectionSize()) {
 		$InstantGroup.add(%group = new SimGroup());
@@ -3907,6 +4364,9 @@ function EWorldEditor::groupSelection(%this) {
 	}
 }
 
+/**
+ * @param {EWorldEditor} %this
+ */
 function EWorldEditor::ungroupSelection(%this) {
 	if (%this.getSelectionSize()) {
 		for (%i = 0; %i < %this.getSelectionSize(); %i ++) {
@@ -3918,6 +4378,10 @@ function EWorldEditor::ungroupSelection(%this) {
 
 //-----------------------------------------------------------------------------
 
+/**
+ * @param {EWorldEditor} %this
+ * @param {Type} %client
+ */
 function EWorldEditor::checkChat(%this, %client, %message) {
 	switch$ (%message) {
 	case "/v1":
@@ -4046,13 +4510,27 @@ function editorExpand() {
 	EWSpecialBox.setWidth(getWord(Canvas.getExtent(), 0) - %w);
 }
 
+/**
+ * @param {EWorldEditor} %this
+ */
 function EWorldEditor::toggleMovingObjects(%this) {
 	activateMovingObjects(!$Server::MovingObjectsActive);
 	EMovingObjectsCheck.setValue($Server::MovingObjectsActive);
 }
 
+function EWorldEditor::toggleSnapping(%this) {
+	$WEpref::newsnapToGrid = !$WEpref::newsnapToGrid;
+	$WEpref::newsnapRotations = $WEpref::newsnapToGrid ;
+	EWorldEditor.snapToGrid = $WEpref::newsnapToGrid;
+	EWorldEditor.snapRotations = $WEpref::newsnapRotations;
+	ESnappingCheck.setValue($WEpref::newsnapToGrid);
+}
+
 //------------------------------------------------------------------------------
 
+/**
+ * @param {EWActiveReplayList} %this
+ */
 function EWActiveReplayList::init(%this) {
 	%this.clear();
 	for (%i = 0; %i < MissionInfo.replays; %i ++) {
@@ -4060,6 +4538,9 @@ function EWActiveReplayList::init(%this) {
 	}
 }
 
+/**
+ * @param {EWActiveReplayList} %this
+ */
 function EWActiveReplayList::addReplay(%this, %index, %file, %time) {
 	%this.setHeight((%index + 1) * 40);
 	%this.add(new GuiControl("EWReplayBox" @ %index) {
@@ -4160,14 +4641,23 @@ function EWActiveReplayList::addReplay(%this, %index, %file, %time) {
 	("EWReplayEdit" @ %index).makeFirstResponder(false);
 }
 
+/**
+ * @param {EWActiveReplayList} %this
+ */
 function EWActiveReplayList::editReplay(%this, %index) {
 	("EWReplayEdit" @ %index).setProfile(GuiTextEditWarnProfile);
 }
+/**
+ * @param {EWActiveReplayList} %this
+ */
 function EWActiveReplayList::cancelEditReplay(%this, %index) {
 	("EWReplayEdit" @ %index).setValue(MissionInfo.replay[%index]);
 	("EWReplayEdit" @ %index).setProfile(GuiTextEditProfile);
 	("EWReplayEdit" @ %index).makeFirstResponder(false);
 }
+/**
+ * @param {EWActiveReplayList} %this
+ */
 function EWActiveReplayList::updateReplay(%this, %index) {
 	%replayValue = ("EWReplayEdit" @ %index).getValue();
 	if (isFile(%replayValue)) {
@@ -4180,14 +4670,23 @@ function EWActiveReplayList::updateReplay(%this, %index) {
 		("EWReplayEdit" @ %index).setProfile(GuiTextEditDangerProfile);
 	}
 }
+/**
+ * @param {EWActiveReplayList} %this
+ */
 function EWActiveReplayList::editReplayTime(%this, %index) {
 	("EWReplayTime" @ %index).setProfile(GuiTextEditWarnProfile);
 }
+/**
+ * @param {EWActiveReplayList} %this
+ */
 function EWActiveReplayList::cancelEditReplayTime(%this, %index) {
 	("EWReplayTime" @ %index).setValue(MissionInfo.replayTime[%index]);
 	("EWReplayTime" @ %index).setProfile(GuiTextEditProfile);
 	("EWReplayTime" @ %index).makeFirstResponder(false);
 }
+/**
+ * @param {EWActiveReplayList} %this
+ */
 function EWActiveReplayList::updateReplayTime(%this, %index) {
 	%timeValue = ("EWReplayTime" @ %index).getValue();
 	MissionInfo.replayTime[%index] = %timeValue;
@@ -4196,6 +4695,9 @@ function EWActiveReplayList::updateReplayTime(%this, %index) {
 	("EWReplayTime" @ %index).schedule(2000, setProfile, GuiTextEditProfile);
 	EWorldEditor.isDirty = true;
 }
+/**
+ * @param {EWActiveReplayList} %this
+ */
 function EWActiveReplayList::selectReplay(%this, %index) {
 	%this.selectReplay = %index;
 	getLoadFilename("*.rrec", "EWSelectReplay");
@@ -4205,6 +4707,9 @@ function EWSelectReplay(%replay) {
 	("EWReplayEdit" @ %index).setValue(%replay);
 	EWorldEditor.isDirty = true;
 }
+/**
+ * @param {EWActiveReplayList} %this
+ */
 function EWActiveReplayList::deleteReplay(%this, %index) {
 	("EWReplayBox" @ %index).delete();
 
@@ -4220,6 +4725,9 @@ function EWActiveReplayList::deleteReplay(%this, %index) {
 	EWorldEditor.isDirty = true;
 }
 
+/**
+ * @param {EWActiveReplayList} %this
+ */
 function EWActiveReplayList::createNew(%this) {
 	%file = filePath($Server::MissionFile) @ "/" @ fileBase($Server::MissionFile) @ "_" @(MissionInfo.replays + 0) @ ".rrec";
 	getSaveFilename("*.rrec", "EWCreateNewReplay", %file);
@@ -4227,12 +4735,18 @@ function EWActiveReplayList::createNew(%this) {
 function EWCreateNewReplay(%replay) {
 	MessageBoxOk("Start Replay", "The replay will start when you close this window <spush><bold>and the editor<spop>, and will stop when you <spush><bold>reopen the editor<spop> press enter.", "EWActiveReplayList.startRecording(\"" @ %replay @ "\");");
 }
+/**
+ * @param {EWActiveReplayList} %this
+ */
 function EWActiveReplayList::startRecording(%this, %replay) {
 	%this.replayLocation = %replay;
 	EditorMap.bindCmd(keyboard, "enter", "EWActiveReplayList.stopRecording();", "");
 	recordStart($MP::MyMarble, %replay);
 	$Record::Started = true;
 }
+/**
+ * @param {EWActiveReplayList} %this
+ */
 function EWActiveReplayList::stopRecording(%this) {
 	recordFinish();
 	MessageBoxOk("Replay Done", "The replay has been saved to " @ %this.replayLocation);
@@ -4244,6 +4758,9 @@ function EWActiveReplayList::stopRecording(%this) {
 	EWorldEditor.isDirty = true;
 }
 
+/**
+ * @param {EWActiveReplayList} %this
+ */
 function EWActiveReplayList::addExisting(%this) {
 	getLoadFilename("*.rrec", "EWAddExistingReplay");
 }
@@ -4260,6 +4777,9 @@ function EWAddExistingReplay(%replay) {
 //------------------------------------------------------------------------------
 // Terrain Creation functions ~ Connie
 
+/**
+ * @param {ETerrainEditor} %this
+ */
 function ETerrainEditor::checkForTerrain(%this, %checkforfile) {
 	if (!isObject(terrain)) {
 		// %checkforfile TRUE = it will check if createdTerrains already has a terrain block with the same name as the mission file.
@@ -4278,6 +4798,9 @@ function ETerrainEditor::checkForTerrain(%this, %checkforfile) {
 	}
 }
 
+/**
+ * @param {ETerrainEditor} %this
+ */
 function ETerrainEditor::addTerrain(%this, %file) {
 	if (!%file) {
 		%templateterrfile = "platinum/data/terrains/template.ter";
@@ -4309,6 +4832,9 @@ function ETerrainEditor::addTerrain(%this, %file) {
 
 //------------------------------------------------------------------------------
 
+/**
+ * @param {EWorldEditor} %this
+ */
 function EWorldEditor::buildSpecial(%this) {
 	%count = %this.getSelectionSize();
 	%this.clearSpecial();
@@ -4322,7 +4848,9 @@ function EWorldEditor::buildSpecial(%this) {
 	if (%count > 1) {
 		%type = 2147483647;
 		for (%i = 1; %i < %count; %i ++) {
+			/** @type {GameBase} */
 			%obj1 = %this.getSelectedObject(%i - 1);
+			/** @type {GameBase} */
 			%obj2 = %this.getSelectedObject(%i);
 
 			%type &= %obj1.getType();
@@ -4346,41 +4874,56 @@ function EWorldEditor::buildSpecial(%this) {
 	%this.buildSpecialSingle(%this.getSelectedObject(0));
 }
 
+/**
+ * @param {EWorldEditor} %this
+ */
 function EWorldEditor::buildSpecialNone(%this) {
 	%this.addSpecial("Edit Mission Info", "emibutton();");
+	%this.addSpecial("Edit Sun", "sunbutton();");
 	%this.addSpecial("Change Skybox", "csbbutton();");
   
-  if(isObject(AutoInterior_g)) {
-    if(AutoInterior_g.type $= "Constructor") {
-      %this.addSpecial("Release Constructor Objects", "DisconnectAutoDIF();" SPC %this @ ".buildSpecial();");
-      %this.addSpecial("Reconnect Constructor", "ConnectAutoDIF(Constructor, 7653);" SPC %this @ ".buildSpecial();");
-    }
-    else if (AutoInterior_g.type $= "Blender") {
-      %this.addSpecial("Release Blender Objects", "DisconnectAutoDIF();" SPC %this @ ".buildSpecial();");
-      %this.addSpecial("Reconnect Blender", "ConnectAutoDIF(Blender, 7654);" SPC %this @ ".buildSpecial();");
-    }
-  }
-  else {
-    %this.addSpecial("Connect Constructor", "ConnectAutoDIF(Constructor, 7653);" SPC %this @ ".buildSpecial();");
-    %this.addSpecial("Connect Blender", "ConnectAutoDIF(Blender, 7654);" SPC %this @ ".buildSpecial();");
-  }
+	if(isObject(AutoInterior_g)) {
+		if(AutoInterior_g.type $= "Constructor") {
+			%this.addSpecial("Release Constructor Objects", "DisconnectAutoDIF();" SPC %this @ ".buildSpecial();");
+			%this.addSpecial("Reconnect Constructor", "ConnectAutoDIF(Constructor, 7653);" SPC %this @ ".buildSpecial();");
+		}
+		else if (AutoInterior_g.type $= "Blender") {
+			%this.addSpecial("Release Blender Objects", "DisconnectAutoDIF();" SPC %this @ ".buildSpecial();");
+			%this.addSpecial("Reconnect Blender", "ConnectAutoDIF(Blender, 7654);" SPC %this @ ".buildSpecial();");
+		}
+	}
+	else {
+		%this.addSpecial("Connect Constructor", "ConnectAutoDIF(Constructor, 7653);" SPC %this @ ".buildSpecial();");
+		%this.addSpecial("Connect Blender", "ConnectAutoDIF(Blender, 7654);" SPC %this @ ".buildSpecial();");
+	}
+	if($Editor::AutoReload)
+		%this.addSpecial("Disable Auto-Reload", "EditorDisableAutoReload();" SPC %this @ ".buildSpecial();");
+	else
+		%this.addSpecial("Auto-Reload Mission", "EditorAutoReloadLoop(true);" SPC %this @ ".buildSpecial();");
 }
 
+/**
+ * @param {EWorldEditor} %this
+ * @param {GameBase} %obj
+ */
 function EWorldEditor::buildSpecialSingle(%this, %obj) {
 	%type = %obj.getType();
 	%class = %obj.getClassName();
-	if (%type & $TypeMasks::GameBaseObjectType) {
+	if (%type & $TypeMasks::GameBaseObjectType && !%obj.locked) {
 		//Check if it's a special trigger we can make easier
 		%dbName = %obj.getDatablock().getName();
 		switch$ (%dbName) {
-		case "MarblePhysModTrigger":
-			%this.addSpecial("Edit PhysMod Trigger", "epmtbutton(" @ %obj @ ");");
-		case "PathNode":
-			%this.addSpecial("Edit Path Node", "epnbutton(" @ %obj @ ");");
-		case "PathTrigger":
-			%this.addSpecial("Edit Path Trigger", "eptbutton(" @ %obj @ ");");
-		case "PushButton" or "PushButton_PQ" or "PushButtonExtended_PQ" or "PushButtonFlat_PQ":
-			%this.addSpecial("Edit Button", "epbbutton(" @ %obj @ ");");
+			case "MarblePhysModTrigger":
+				%this.addSpecial("Edit PhysMod Trigger", "epmtbutton(" @ %obj @ ");");
+			case "PathNode":
+				%this.addSpecial("Edit Path Node", "epnbutton(" @ %obj @ ");");
+			case "PathTrigger":
+				%this.addSpecial("Edit Path Trigger", "eptbutton(" @ %obj @ ");");
+			case "PushButton" or "PushButton_PQ" or "PushButtonExtended_PQ" or "PushButtonFlat_PQ":
+				%this.addSpecial("Edit Button", "epbbutton(" @ %obj @ ");");
+			case "WaterPhysicsTrigger":
+				%this.addSpecial("Make Borders", "makeWaterBorders(" @ %obj @ ");");
+
 		}
 		if (%obj.getDatablock().className $= "FadePlatformClass") {
 			%this.addSpecial("Edit Fading Platform", "efpbutton(" @ %obj @ ");");
@@ -4398,21 +4941,58 @@ function EWorldEditor::buildSpecialSingle(%this, %obj) {
 		}
 	}
 	switch$ (%class) {
-	case "Sky":
-		%this.addSpecial("Change Skybox", "csbbutton();");
+		case "Sky":
+			%this.addSpecial("Change Skybox", "csbbutton();");
+		case "PathedInterior":
+			for(%i = 0; (%gobj = %obj.getGroup().getObject(%i)) != -1; %i++) {
+				if(%gobj.getClassName() $= "Trigger") {
+					%usingTrigger = true;
+					break;
+				}
+			}
+			if(!%obj.locked) {
+				%this.addSpecial("Edit Path", "pathbutton(" @ %obj @ ");");
+				if(!%usingTrigger) {
+					%this.addSpecial("Don't Loop", %obj @ ".setTargetPosition(0);" @ %obj @ ".initialTargetPosition = 0; EditorInspector.inspector.inspect(EditorInspector.object);");
+					%this.addSpecial("Loop Backward", %obj @ ".setTargetPosition(-2);" @ %obj @ ".initialTargetPosition = -2; syncMovingPlatforms(); EditorInspector.inspector.inspect(EditorInspector.object);");
+					%this.addSpecial("Loop Forward", %obj @ ".setTargetPosition(-1);" @ %obj @ ".initialTargetPosition = -1; syncMovingPlatforms(); EditorInspector.inspector.inspect(EditorInspector.object);");
+				}
+			}
+			if(%usingTrigger)
+				%this.addSpecial("Reset Position", %obj @ ".onMissionReset();");
+			
+		case "Marker":
+			%this.addSpecial(">", %this @ ".selectMarker(" @ %obj @ "," @ "1" @ ");");
+			%this.addSpecial("<", %this @ ".selectMarker(" @ %obj @ "," @ "-1" @ ");");
+			if(!%obj.locked) {
+				%this.addSpecial("Edit Path", "pathbutton(" @ %obj @ ");");
+				%this.addSpecial("Trigger to Here", %this @ ".addPathTrigger(" @ %obj @ ");");
+				%this.addSpecial("Move To Start", %obj @ ".moveToStart();");
+			}
+
+		case "Trigger":
+			cancel(EWorldEditor.triggerLeaveSch);
+			%enter = %obj.getDataBlock() @ ".onEnterTrigger(" @ %obj @ "," @ LocalClientConnection.player @ ");";
+			%leave = "EWorldEditor.triggerLeaveSch=" @ %obj.getDataBlock() @ ".schedule(1000,onLeaveTrigger," @ %obj @ "," @ LocalClientConnection.player @ ");";  
+			%this.addSpecial("Activate", %enter @ %leave);
 	}
-	%this.addSpecial("Drop to Ground", "EWorldEditor.dropAtGround();");
-	%this.addSpecial("Round Coordinates", "EWorldEditor.roundCoords();");
-	%this.addSpecial("Drop to Ground + Round Coords", "EWorldEditor.dropandround();");
-	%this.addSpecial("Rotate", "EWorldEditor.rotateManually();");
-	%this.addSpecial("Translate", "EWorldEditor.translateManually();");
+	if(!%obj.locked) {
+		%this.addSpecial("Drop to Ground", "EWorldEditor.dropAtGround();");
+		%this.addSpecial("Round Coordinates", "EWorldEditor.roundCoords();");
+		//%this.addSpecial("Drop to Ground + Round Coords", "EWorldEditor.dropandround();");
+		%this.addSpecial("Rotate", "EWorldEditor.rotateManually();");
+		%this.addSpecial("Translate", "EWorldEditor.translateManually();");
+	}
 }
 
+/**
+ * @param {EWorldEditor} %this
+ */
 function EWorldEditor::buildSpecialMultiple(%this, %type) {
 	%this.addSpecial("Group Items", "EWorldEditor.groupSelection();");
 	%this.addSpecial("Ungroup Items", "EWorldEditor.ungroupSelection();");
 	if (%type & $TypeMasks::GameBaseObjectType) {
-		%this.addSpecial("Drop to Ground + Round Coords", "EWorldEditor.dropandround();");
+		//%this.addSpecial("Drop to Ground + Round Coords", "EWorldEditor.dropandround();");
 		%this.addSpecial("Round Coordinates", "EWorldEditor.roundCoords();");
 		%this.addSpecial("Drop to Ground", "EWorldEditor.dropAtGround();");
 		%this.addSpecial("Rotate", "EWorldEditor.rotateManually();");
@@ -4420,6 +5000,9 @@ function EWorldEditor::buildSpecialMultiple(%this, %type) {
 	}
 }
 
+/**
+ * @param {EWorldEditor} %this
+ */
 function EWorldEditor::applyAllSelection(%this, %function) {
 	%count = %this.getSelectionSize();
 	for (%i = 0; %i < %count; %i ++) {
@@ -4428,11 +5011,17 @@ function EWorldEditor::applyAllSelection(%this, %function) {
 	}
 }
 
+/**
+ * @param {EWorldEditor} %this
+ */
 function EWorldEditor::clearSpecial(%this) {
 	EWSpecialScroll.setWidth(getWord(EWSpecialBox.getExtent(), 0) - 4);
 	EWSpecialScroll.clear();
 }
 
+/**
+ * @param {EWorldEditor} %this
+ */
 function EWorldEditor::addSpecial(%this, %name, %action) {
 	if (EWSpecialScroll.getCount() == 0)
 		%start = getWord(EWSpecialBox.getExtent(), 0);
@@ -4461,6 +5050,9 @@ function EWorldEditor::addSpecial(%this, %name, %action) {
 
 //------------------------------------------------------------------------------
 
+/**
+ * @param {EWorldEditor} %this
+ */
 function EWorldEditor::translateManually(%this) {
 	LargeFunctionDlg.init("editorTranslate3d", "Translate Manually", 1);
 	LargeFunctionDlg.addNote("Move the selected object(s) along the following axes:");
@@ -4482,10 +5074,16 @@ function editorTranslate3d() {
 	Canvas.popDialog(LargeFunctionDlg);
 }
 
+/**
+ * @param {ET3D_Local} %this
+ */
 function ET3D_Local::onPressed(%this) {
 	//I don't care
 }
 
+/**
+ * @param {SceneObject} %obj
+ */
 function editorTranslate3dObj(%obj) {
 	%translation = ET3D_TransX.getValue() SPC ET3D_TransY.getValue() SPC ET3D_TransZ.getValue();
 	if (ET3D_Local.getValue()) {
@@ -4493,10 +5091,14 @@ function editorTranslate3dObj(%obj) {
 	} else {
 		%obj.setTransform(VectorAdd(MatrixPos(%obj.getTransform()), %translation) SPC MatrixRot(%obj.getTransform()));
 	}
+	%obj.onEditorSetTransform();
 }
 
 //------------------------------------------------------------------------------
 
+/**
+ * @param {EWorldEditor} %this
+ */
 function EWorldEditor::rotateManually(%this) {
 	LargeFunctionDlg.init("editorRotate3d", "Rotate Manually", 1);
 	LargeFunctionDlg.addNote("Rotate the selected object(s) along the following axes (in degrees, -360 to 360):");
@@ -4548,10 +5150,16 @@ function editorRotate3d() {
 	Canvas.popDialog(LargeFunctionDlg);
 }
 
+/**
+ * @param {ER3D_Local} %this
+ */
 function ER3D_Local::onPressed(%this) {
 	//I don't care
 }
 
+/**
+ * @param {SceneObject} %obj
+ */
 function editorRotate3dObj(%obj) {
 	%matrix = MatrixInverse(MatrixCreateFromEuler(mDegToRad(ER3D_RotX.getValue()) SPC mDegToRad(ER3D_RotY.getValue()) SPC mDegToRad(ER3D_RotZ.getValue())));
 
@@ -4584,11 +5192,15 @@ function editorRotate3dObj(%obj) {
 
 	//Revert our original translation
 	%obj.setTransform(MatrixMultiply(%obj.getTransform(), VectorScale(%offset, -1) SPC "1 0 0 0"));
+	%obj.onEditorSetTransform();
 	%obj.forceNetUpdate();
 }
 
 //-----------------------------------------------------------------------------
 
+/**
+ * @param {ShapeBase} %obj
+ */
 function changeGemColor(%obj, %color) {
 	%db = %obj.getDatablock().getName();
 	switch$ (%db) {
@@ -4650,8 +5262,86 @@ function changeGemColor(%obj, %color) {
 	}
 }
 
+/**
+ * @param {Trigger} %obj
+ */
+function makeWaterBorders(%obj) {
+	%box = %obj.getWorldBox();
+	// Need to add six WaterCylinders
+	%minPos = getWords(%box, 0, 3);
+	%maxPos = getWords(%box, 3, 6);
+	%boxSize = VectorSub(%maxPos, %minPos);
+	%boxSizeX = getWord(%boxSize, 0);
+	%boxSizeY = getWord(%boxSize, 1);
+	%boxSizeZ = getWord(%boxSize, 2);
+
+	%objPos = %obj.getPosition();
+
+	%posX = getWord(%objPos, 0);
+	%posY = getWord(%objPos, 1);
+	%posZ = getWord(%objPos, 2);
+
+	// Top
+	%o = new StaticShape() {
+      position = ((%posX + %boxSizeX / 2) SPC (%posY - %boxSizeY / 2) SPC (%posZ + %boxSizeZ));
+      rotation = "1 0 0 0";
+      scale = ((%boxSizeX / 2) SPC (%boxSizeY / 2) SPC 0.0001);
+      dataBlock = "WaterCylinder_slow";
+   };
+   $InstantGroup.add(%o);
+
+	// Bottom
+	%o = new StaticShape() {
+      position = ((%posX + %boxSizeX / 2) SPC (%posY - %boxSizeY / 2) SPC (%posZ));
+      rotation = "1 0 0 0";
+      scale = ((%boxSizeX / 2) SPC (%boxSizeY / 2) SPC 0.0001);
+      dataBlock = "WaterCylinder_slow";
+   };
+   $InstantGroup.add(%o);
+
+   // +X
+	%o = new StaticShape() {
+      position = ((%posX + %boxSizeX) SPC (%posY - %boxSizeY / 2) SPC (%posZ + %boxSizeZ / 2));
+      rotation = "-0.577349 0.577352 -0.57735 240";
+      scale = ((%boxSizeY / 2) SPC (%boxSizeZ / 2) SPC 0.0001);
+      dataBlock = "WaterCylinder_slow";
+   };
+   $InstantGroup.add(%o);
+
+    // -X
+	%o = new StaticShape() {
+      position = ((%posX) SPC (%posY - %boxSizeY / 2) SPC (%posZ + %boxSizeZ / 2));
+      rotation = "0.57735 0.577351 -0.57735 120";
+      scale = ((%boxSizeY / 2) SPC (%boxSizeZ / 2) SPC 0.0001);
+      dataBlock = "WaterCylinder_slow";
+   };
+   $InstantGroup.add(%o);
+
+
+   // +Y
+	%o = new StaticShape() {
+      position = ((%posX + %boxSizeX / 2) SPC (%posY - %boxSizeY) SPC (%posZ + %boxSizeZ / 2));
+      rotation =  "0 0.707107 -0.707106 180";
+      scale = ((%boxSizeX / 2) SPC (%boxSizeZ / 2) SPC 0.0001);
+      dataBlock = "WaterCylinder_slow";
+   };
+   $InstantGroup.add(%o);
+
+    // -Y
+	%o = new StaticShape() {
+      position = ((%posX + %boxSizeX / 2) SPC (%posY) SPC (%posZ + %boxSizeZ / 2));
+      rotation = "1 0 0 90";
+      scale = ((%boxSizeX / 2) SPC (%boxSizeZ / 2) SPC 0.0001);
+      dataBlock = "WaterCylinder_slow";
+   };
+   $InstantGroup.add(%o);
+}
+
 //-----------------------------------------------------------------------------
 
+/**
+ * @param {EWorldEditor} %this
+ */
 function EWorldEditor::focusOnSelection(%this) {
 	if (%this.getSelectionSize() == 0) {
 		//Get bounds of entire level
@@ -4822,4 +5512,113 @@ function buildDBJson() {
 		}
 	}
 	fwrite("platinum/triggerdatablocks.json", jsonPrint(TLArray));
+}
+
+/**
+ * @param {EWorldEditor} %this
+ */
+function EWorldEditor::selectSingle(%this, %obj) {
+  	%this.clearSelection();
+  	EditorTree.onSelect(%obj);
+}
+
+/**
+ * @param {EWorldEditor} %this
+ * @param {SimSet} %obj
+ */
+function EWorldEditor::selectGroup(%this, %obj) {
+	if(%obj.getClassName() $= "SimGroup" || %obj.getClassName() $= "Path") {
+		for(%i = 0; %i < %obj.getCount(); %i++) {
+			%g_obj = %obj.getObject(%i);
+			%this.selectGroup(%g_obj);
+		}
+	}
+	else {
+		%this.selectObject(%obj);
+	}
+}
+
+/**
+ * @param {EWorldEditor} %this
+ * @param {SimSet} %group
+ */
+function EWorldEditor::isMCGroupSelected(%this, %group) {
+	if(!isObject(%group))
+		return false;
+	for(%i = 0; %i < EWorldEditor.getSelectionSize(); %i++) { 
+		%selected[EWorldEditor.getSelectedObject(%i)] = true;
+	}
+	if(%group.getName() !$= "MissionGroup") {
+		for(%i = 0; (%obj = %group.getObject(%i)) != -1; %i++) {
+			if(%obj.getClassName() $= "Path")
+				for(%j = 0; (%m = %obj.getObject(%j)) != -1; %j++) {
+					if(%selected[%m]) %markerSelected = true;
+				}
+			else if(%obj.getClassName() $= "PathedInterior")
+				if(%selected[%obj]) %piSelected = true;
+		}
+	}
+	return %markerSelected && %piSelected;
+}
+
+/**
+ * @param {EWorldEditor} %this
+ */
+function EWorldEditor::noteMCGroupSelected(%this, %group) {
+	// Note if the selected MP elements should be transferred to a new MustChange group.
+	%this.mcGroupIsSelected[%group] = %this.isMCGroupSelected(%group);
+}
+
+/**
+ * @param {EWorldEditor} %this
+ * @param {Marker} %marker
+ */
+function EWorldEditor::addPathTrigger(%this, %marker) {
+	%path = %marker.getGroup();
+	if(%path.getClassName() !$= "Path")
+		return;
+	/** @type {SimGroup} */
+	%group = %path.getGroup();
+	%trigger = new Trigger("MustChange_t") {
+		dataBlock = TriggerGotoTarget;
+		targetTime = 1000;
+		IContinueToTTime = 0;
+		instant = 0;
+		polyhedron = "0.0000000 0.0000000 0.0000000 1.0000000 0.0000000 0.0000000 0.0000000 -1.0000000 0.0000000 0.0000000 0.0000000 1.0000000";
+	};
+	for(%i = 0; (%obj = %group.getObject(%i)) != -1; %i++) {
+		if(%obj.getClassName() $= "PathedInterior") {
+			%obj.initialTargetPosition = 0;
+			/** @type {PathedInterior} */
+			%obj.setPathPosition(%obj.initialPathPosition);
+			/** @type {PathedInterior} */
+			%obj.setTargetPosition(0);
+			%mp = %obj;
+		}
+	}
+	%trigger.targetSeqNum = %marker.seqNum;
+	%trigger.fit(%mp);
+	%group.add(%trigger);
+	TriggerGotoTarget.onInspectApply(%trigger);
+	%this.selectSingle(%trigger);
+	//%this.dropSelection(); 
+}
+
+/**
+ * @param {EWorldEditor} %this
+ * @param {Marker} %marker
+ */
+function EWorldEditor::selectMarker(%this, %marker, %amt) {
+	/** @type {SimGroup} */
+	%path = %marker.getGroup();
+	if(%path.getClassName() !$= "Path")
+		return;
+	for(%i = 0; (%obj = %path.getObject(%i)) != -1; %i++) {
+		if(%obj == %marker) {
+			%count = %path.getCount();
+			%idx = (%i + %amt + %count) % %count;
+			EWorldEditor.selectSingle(%path.getObject(%idx));
+			return;
+		}
+	}
 }

@@ -55,9 +55,26 @@ new GuiChunkedBitmapCtrl(PlayDemoGui) {
 			extent = "94 45";
 			minExtent = "8 8";
 			visible = "1";
-			command = "startSelectedDemo();";
+			command = "startSelectedDemo(0);";
 			helpTag = "0";
 			text = "Play";
+			groupNum = "-1";
+			buttonType = "PushButton";
+			repeatPeriod = "1000";
+			repeatDecay = "1";
+			controlLeft = "PD_Delete";
+		};
+		new GuiBorderButtonCtrl(PD_race) {
+			profile = "PQButtonProfile";
+			horizSizing = "right";
+			vertSizing = "bottom";
+			position = "359 412";
+			extent = "94 45";
+			minExtent = "8 8";
+			visible = "1";
+			command = "startSelectedDemo(1);";
+			helpTag = "0";
+			text = "Race";
 			groupNum = "-1";
 			buttonType = "PushButton";
 			repeatPeriod = "1000";
@@ -268,19 +285,29 @@ new GuiChunkedBitmapCtrl(PlayDemoGui) {
 };
 //--- OBJECT WRITE END ---
 
+/**
+ * @param {PlayDemoGui} %this
+ */
 function PlayDemoGui::open(%this, %lb) {
 	%this.isLB = %lb;
 	Canvas.pushDialog(%this);
 }
 
+/**
+ * @param {PlayDemoGui} %this
+ */
 function PlayDemoGui::onWake(%this) {
 	PlayDemoGui.buildDemoList();
 	PD_Delete.setActive(0);
 	PD_DescriptionText.setText("");
 	PD_play.setActive(0);
+	PD_race.setActive(0);
 	%this.setStatus("Search:", true);
 }
 
+/**
+ * @param {PlayDemoGui} %this
+ */
 function PlayDemoGui::buildDemoList(%this) {
 
 	if (!isObject(ReplaySearchSet)) {
@@ -349,8 +376,12 @@ function getSelectedDemo() {
 	PD_DescriptionText.setText(%text);
 	PD_play.setActive(1);
 	PD_Delete.setActive(1);
+	PD_race.setActive(1);
 }
 
+/**
+ * @param {PlayDemoGui} %this
+ */
 function PlayDemoGui::deleteFile(%this) {
 	%id = PD_DemoList.getSelectedId();
 	%row = PD_DemoList.getRowTextById(%id);
@@ -362,6 +393,9 @@ function PlayDemoGui::deleteFile(%this) {
 	MessageBoxYesNo("Delete Recording?", "Do you want to delete the recording \"" @ %name @ "\"?", "PlayDemoGui.doDelete(" @ %id @ ");", "");
 }
 
+/**
+ * @param {PlayDemoGui} %this
+ */
 function PlayDemoGui::editFile(%this) {
 	%id = PD_DemoList.getSelectedId();
 	%row = PD_DemoList.getRowTextById(%id);
@@ -371,6 +405,9 @@ function PlayDemoGui::editFile(%this) {
 	EditDemoDlg.open(%info, "PlayDemoGui.buildDemoList();");
 }
 
+/**
+ * @param {PlayDemoGui} %this
+ */
 function PlayDemoGui::doDelete(%this, %id) {
 	%row = PD_DemoList.getRowTextById(%id);
 	%file = getField(%row, 1);
@@ -388,19 +425,18 @@ function PlayDemoGui::doDelete(%this, %id) {
 	getSelectedDemo();
 }
 
-function startSelectedDemo() {
+function startSelectedDemo(%race) {
 	%id = PD_DemoList.getSelectedId();
 	%row = PD_DemoList.getRowTextById(%id);
 	%demo = getField(%row, 1);
 
 	$replayFromPlayDemoGui = true;
-	playReplay(%demo);
+	playReplay(%demo, %race);
 }
 
 function getReplayInfo(%file) {
-	%fo = new FileObject();
-	if (!%fo.openForRead(%file)) {
-		%fo.close();
+	%fo = new ReplayObject();
+	if (!%fo.openForInfo(%file)) {
 		%fo.delete();
 		return -1;
 	}
@@ -408,7 +444,6 @@ function getReplayInfo(%file) {
 	%obj = new ScriptObject(DemoPlaybackInfo) {
 		class = "DemoInfo";
 		superClass = "PlaybackInfo";
-		fo = %fo;
 		file = %file;
 	};
 	if (!isObject(DemoInfoGroup)) {
@@ -416,12 +451,15 @@ function getReplayInfo(%file) {
 	}
 	DemoInfoGroup.add(%obj);
 
-	if (!%obj.readHeader()) {
-		%obj.delete();
-		return -1;
-	}
+	%obj.name = %fo.name;
+	%obj.author = %fo.author;
+	%obj.desc = %fo.desc;
+	%obj.missionFile = %fo.missionFile;
+	%obj.hasMetadata = %fo.hasMetadata;
+	%obj.mp = %fo.multiplayer;
+	%obj.lb = %fo.leaderboards;
+	%obj.marbleSelection = %fo.marbleSelection;
 
-	%fo.close();
 	%fo.delete();
 
 	if (%obj.name $= "") {
@@ -441,11 +479,17 @@ function getReplayInfo(%file) {
 
 // Search
 
+/**
+ * @param {PlayDemoGui} %this
+ */
 function PlayDemoGui::clearSearch(%this) {
 	PDSearchEdit.setValue("");
 	PlayDemoGui.search();
 }
 
+/**
+ * @param {PlayDemoGui} %this
+ */
 function PlayDemoGui::setStatus(%this, %status, %active) {
 	PDSearchTitle.setText("<font:24><color:696969>" @ %status);
 	PDSearchEdit.setVisible(%active);
@@ -454,13 +498,16 @@ function PlayDemoGui::setStatus(%this, %status, %active) {
 }
 
 function testReplaySearch(%info, %flags, %query) {
-	echo(%info SPC %flags SPC %query);
+	//echo(%info SPC %flags SPC %query);
 	return (strStr(%info.searchName, %query) != -1)
 	       || (strStr(%info.searchAuthor, %query) != -1)
 	       || (strStr(%info.searchFile, %query) != -1)
 	       || (strStr(%info.searchMissionFile, %query) != -1);
 }
 
+/**
+ * @param {PlayDemoGui} %this
+ */
 function PlayDemoGui::search(%this) {
 	PD_DemoList.clear();
 	%key = strlwr(trim(PDSearchEdit.getValue()));
@@ -501,6 +548,9 @@ function PlayDemoGui::search(%this) {
 // auto-select a row in the mission list, ect.
 //
 // This code is about the only thing left from the old SearchDlg
+/**
+ * @param {PlayDemoGui} %this
+ */
 function PlayDemoGui::finalize(%this) {
 	PD_Delete.setActive(0);
 	PD_DescriptionText.setText("");

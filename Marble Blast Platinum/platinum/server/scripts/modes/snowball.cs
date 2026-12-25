@@ -22,6 +22,9 @@
 // DEALINGS IN THE SOFTWARE.
 //-----------------------------------------------------------------------------
 
+/**
+ * @param {Mode} %this
+ */
 function Mode_snowball::onLoad(%this) {
 	%this.registerCallback("onCreatePlayer");
 	%this.registerCallback("onMissionLoaded");
@@ -31,16 +34,29 @@ function Mode_snowball::onLoad(%this) {
 	%this.registerCallback("modifyPlayerScoreData");
 	echo("[Mode" SPC %this.name @ "]: Loaded!");
 }
+/**
+ * @param {Mode_snowball} %this
+ */
 function Mode_snowball::onMissionLoaded(%this) {
 	initSnow();
 	initSnowParticles();
 }
+/**
+ * @param {Mode_snowball} %this
+ */
 function Mode_snowball::onMissionEnded(%this) {
 	resetSnowParticles();
 }
+/**
+ * @param {Mode_snowball} %this
+ * @param {Type} %object
+ */
 function Mode_snowball::onPlayerJoin(%this, %object) {
 	commandToClient(%object.client, 'SnowballsOnly', $MP::Server::SnowballsOnly);
 }
+/**
+ * @param {Mode_snowball} %this
+ */
 function Mode_snowball::onMissionReset(%this) {
 	%count = ClientGroup.getCount();
 	for (%i = 0; %i < %count; %i ++) {
@@ -48,10 +64,18 @@ function Mode_snowball::onMissionReset(%this) {
 		ClientGroup.getObject(%i).snowballhits = 0;
 	}
 }
+/**
+ * @param {Mode_snowball} %this
+ */
 function Mode_snowball::onCreatePlayer(%this, %data) {
+	/** @type {GameConnection} */
 	%client = %data.client;
 	%client.createGhostHat(SantaHatImage, SantaHatLargeImage);
 }
+/**
+ * @param {Mode_snowball} %this
+ * @param {Type} %object
+ */
 function Mode_snowball::modifyPlayerScoreData(%this, %object) {
 	%data = %object.data @ "&scores[snowballs][]=" @ %object.client.snowballs;
 	%data = %data @ "&scores[snowballhits][]=" @ %object.client.snowballhits;
@@ -59,6 +83,14 @@ function Mode_snowball::modifyPlayerScoreData(%this, %object) {
 }
 
 package Mode_snowball {
+	/**
+	 * @param {Mode} %this
+	 * @param {Type} %ice
+	 * @param {Type} %marble
+	 * @param {Type} %unused1
+	 * @param {Type} %unused2
+	 * @param {Type} %material
+	 */
 	function IceShard::onCollision(%this, %ice, %marble, %unused1, %unused2, %material) {
 		if (!Parent::onCollision(%this, %ice, %marble, %unused1, %unused2, %material))
 			return;
@@ -69,6 +101,9 @@ package Mode_snowball {
 	}
 };
 
+/**
+ * @param {GameConnection} %client
+ */
 function serverCmdSnowballsOnly(%client, %enable) {
 	if (%client.isHost()) {
 		$MP::Server::SnowballsOnly = %enable;
@@ -125,10 +160,18 @@ datablock ParticleEmitterData(SnowballCollisionEmitter) {
 datablock StaticShapeData(ThrownSnowball) {
 	shapeFile = "~/data/shapes/Xmas/snowball/snowball.dts";
 };
+/**
+ * @param {StaticShapeData} %this
+ * @param {StaticShape} %obj
+ */
 function ThrownSnowball::onAdd(%this, %obj) {
 	%obj.setSkinName("uskin31");
 }
 
+/**
+ * @param {ThrownSnowball} %this
+ * @param {StaticShape} %obj
+ */
 function ThrownSnowball::updateThrow(%this, %obj) {
 	//Update the position of the snowball
 	%oldPos = getWords(%obj.getTransform(), 0, 2);
@@ -219,6 +262,10 @@ function ThrownSnowball::updateThrow(%this, %obj) {
 	}
 }
 
+/**
+ * @param {StaticShapeData} %this
+ * @param {StaticShape} %obj
+ */
 function ThrownSnowball::collide(%this, %obj, %position, %normal) {
 	//Calculate the axis/angle for the collision normal
 	%normal = VectorNormalize(%normal);
@@ -246,6 +293,10 @@ function ThrownSnowball::collide(%this, %obj, %position, %normal) {
 	%obj.delete();
 }
 
+/**
+ * @param {StaticShapeData} %this
+ * @param {StaticShape} %obj
+ */
 function ThrownSnowball::throw(%this, %obj, %yawPitch, %gravity) {
 	%yaw   = getWord(%yawPitch, 0);
 	%pitch = getWord(%yawPitch, 1);
@@ -259,6 +310,9 @@ function ThrownSnowball::throw(%this, %obj, %yawPitch, %gravity) {
 	%this.schedule($SnowballTick, "updateThrow", %obj);
 }
 
+/**
+ * @param {GameConnection} %client
+ */
 function serverCmdThrowSnowball(%client, %direction, %position) {
 	if (%client.state $= "End" || $Game::State $= "End") {
 		return;
@@ -337,6 +391,9 @@ function resetSnowParticles() {
 	UltraBlastSmoke.revertSnow();
 }
 
+/**
+ * @param {ParticleData} %this
+ */
 function ParticleData::applySnow(%this) {
 	if (!%this.snow) {
 		%this.snow = true;
@@ -351,6 +408,9 @@ function ParticleData::applySnow(%this) {
 	}
 }
 
+/**
+ * @param {ParticleData} %this
+ */
 function ParticleData::revertSnow(%this) {
 	if (%this.snow) {
 		%this.snow = false;
@@ -446,6 +506,9 @@ datablock StaticShapeData(SantaHatLargeImage) {
 	emap = true;
 };
 
+/**
+ * @param {StaticShapeData} %this
+ */
 function SantaHatImage::onAdd(%this, %obj) {
 	//Something
 }
@@ -465,11 +528,20 @@ datablock AudioProfile(SnowGlobeSfx) {
 	preload = true;
 };
 
+/**
+ * @param {ItemData} %this
+ * @param {Item} %obj
+ */
 function SnowGlobe::onAdd(%this, %obj) {
 	%obj.playThread(0, "ambient");
 	%obj.rotate = 0;
 }
 
+/**
+ * @param {ItemData} %this
+ * @param {Item} %obj
+ * @param {Type} %user
+ */
 function SnowGlobe::onPickup(%this, %obj, %user, %amount) {
 	//Save time for easter egg races
 	if (Mode::callback("timeMultiplier", 1) > 0) {
@@ -523,21 +595,37 @@ datablock StaticShapeData(ChristmasLights9T) {
 	renderDistance = "20";
 };
 
+/**
+ * @param {StaticShapeData} %this
+ * @param {StaticShape} %obj
+ */
 function ChristmasLights2T::onAdd(%this, %obj) {
 	%obj.playThread(0, "ambient");
 	%obj.playThread(1, "ambient2");
 }
 
+/**
+ * @param {StaticShapeData} %this
+ * @param {StaticShape} %obj
+ */
 function ChristmasLights3T::onAdd(%this, %obj) {
 	%obj.playThread(0, "ambient");
 	%obj.playThread(1, "ambient2");
 }
 
+/**
+ * @param {StaticShapeData} %this
+ * @param {StaticShape} %obj
+ */
 function ChristmasLights6T::onAdd(%this, %obj) {
 	%obj.playThread(0, "ambient");
 	%obj.playThread(1, "ambient2");
 }
 
+/**
+ * @param {StaticShapeData} %this
+ * @param {StaticShape} %obj
+ */
 function ChristmasLights9T::onAdd(%this, %obj) {
 	%obj.playThread(0, "ambient");
 	%obj.playThread(1, "ambient2");
@@ -580,26 +668,46 @@ datablock StaticShapeData(ChristmasTreeSnowyLong) {
 	renderDistance = "80";
 };
 
+/**
+ * @param {StaticShapeData} %this
+ * @param {StaticShape} %obj
+ */
 function ChristmasTreeDecorated::onAdd(%this, %obj) {
 	%obj.playThread(0, "ambient");
 	%obj.playThread(1, "ambient2");
 }
 
+/**
+ * @param {StaticShapeData} %this
+ * @param {StaticShape} %obj
+ */
 function ChristmasTreeNormal::onAdd(%this, %obj) {
 	%obj.playThread(0, "ambient");
 	%obj.playThread(1, "ambient2");
 }
 
+/**
+ * @param {StaticShapeData} %this
+ * @param {StaticShape} %obj
+ */
 function ChristmasTreeNormalDark::onAdd(%this, %obj) {
 	%obj.playThread(0, "ambient");
 	%obj.playThread(1, "ambient2");
 }
 
+/**
+ * @param {StaticShapeData} %this
+ * @param {StaticShape} %obj
+ */
 function ChristmasTreeSnowy::onAdd(%this, %obj) {
 	%obj.playThread(0, "ambient");
 	%obj.playThread(1, "ambient2");
 }
 
+/**
+ * @param {StaticShapeData} %this
+ * @param {StaticShape} %obj
+ */
 function ChristmasTreeSnowyLong::onAdd(%this, %obj) {
 	%obj.playThread(0, "ambient");
 	%obj.playThread(1, "ambient2");
@@ -687,20 +795,23 @@ datablock StaticShapeData(GiftCrateNormal) {
 	skin[4]  = "Flatcrate4";
 	skin[5]  = "Flatcrate5";
 	skin[6]  = "Flatcrate6";
-	skin[7]  = "plaid";
-	skin[8]  = "plaid2";
-	skin[9]  = "plaid3";
-	skin[10] = "Regcrate1";
-	skin[11] = "Regcrate2";
-	skin[12] = "Regcrate3";
-	skin[13] = "Regcrate4";
-	skin[14] = "Regcrate5";
-	skin[15] = "Regcrate6";
-	skin[16] = "stripe1";
-	skin[17] = "stripe2";
-	skin[18] = "stripe3";
-	skin[19] = "stripe4";
-	skins = 20;
+	skin[7]  = "Flatcrate7";
+	skin[8]  = "Flatcrate8";
+	skin[9]  = "Flatcrate9";
+	skin[10]  = "plaid";
+	skin[11]  = "plaid2";
+	skin[12]  = "plaid3";
+	skin[13] = "Regcrate1";
+	skin[14] = "Regcrate2";
+	skin[15] = "Regcrate3";
+	skin[16] = "Regcrate4";
+	skin[17] = "Regcrate5";
+	skin[18] = "Regcrate6";
+	skin[19] = "stripe1";
+	skin[20] = "stripe2";
+	skin[21] = "stripe3";
+	skin[22] = "stripe4";
+	skins = 23;
 	category = "Xmas";
 	renderDistance = "30";
 };
@@ -716,17 +827,24 @@ datablock StaticShapeData(GiftCrateTeared) {
 	skin[4]  = "Flatcrate4";
 	skin[5]  = "Flatcrate5";
 	skin[6]  = "Flatcrate6";
-	skin[7]  = "Regcrate1";
-	skin[8]  = "Regcrate2";
-	skin[9]  = "Regcrate3";
-	skin[10] = "Regcrate4";
-	skin[11] = "Regcrate5";
-	skin[12] = "Regcrate6";
-	skins = 13;
+	skin[7]  = "Flatcrate7";
+	skin[8]  = "Flatcrate8";
+	skin[9]  = "Flatcrate9";
+	skin[10]  = "Regcrate1";
+	skin[11]  = "Regcrate2";
+	skin[12]  = "Regcrate3";
+	skin[13] = "Regcrate4";
+	skin[14] = "Regcrate5";
+	skin[15] = "Regcrate6";
+	skins = 16;
 	category = "Xmas";
 	renderDistance = "30";
 };
 
+/**
+ * @param {StaticShapeData} %this
+ * @param {StaticShape} %obj
+ */
 function GiftCrateNormalOpen::onAdd(%this, %obj) {
 	if (%obj.skin $= "") {
 		%skin = %this.skin[getRandom(0, %this.skins - 1)];
@@ -736,6 +854,10 @@ function GiftCrateNormalOpen::onAdd(%this, %obj) {
 	}
 }
 
+/**
+ * @param {StaticShapeData} %this
+ * @param {StaticShape} %obj
+ */
 function GiftCrateBigNormal::onAdd(%this, %obj) {
 	if (%obj.skin $= "") {
 		%skin = %this.skin[getRandom(0, %this.skins - 1)];
@@ -745,6 +867,10 @@ function GiftCrateBigNormal::onAdd(%this, %obj) {
 	}
 }
 
+/**
+ * @param {StaticShapeData} %this
+ * @param {StaticShape} %obj
+ */
 function GiftCrateNormalClosed::onAdd(%this, %obj) {
 	if (%obj.skin $= "") {
 		%skin = %this.skin[getRandom(0, %this.skins - 1)];
@@ -754,6 +880,10 @@ function GiftCrateNormalClosed::onAdd(%this, %obj) {
 	}
 }
 
+/**
+ * @param {StaticShapeData} %this
+ * @param {StaticShape} %obj
+ */
 function GiftCrateNormal::onAdd(%this, %obj) {
 	if (%obj.skin $= "") {
 		%skin = %this.skin[getRandom(0, %this.skins - 1)];
@@ -763,6 +893,10 @@ function GiftCrateNormal::onAdd(%this, %obj) {
 	}
 }
 
+/**
+ * @param {StaticShapeData} %this
+ * @param {StaticShape} %obj
+ */
 function GiftCrateTeared::onAdd(%this, %obj) {
 	if (%obj.skin $= "") {
 		%skin = %this.skin[getRandom(0, %this.skins - 1)];
@@ -818,6 +952,10 @@ datablock StaticShapeData(Mistletoes) {
 	renderDistance = "40";
 };
 
+/**
+ * @param {StaticShapeData} %this
+ * @param {StaticShape} %obj
+ */
 function Mistletoes::onAdd(%this, %obj) {
 	%obj.setSkinName(%obj.skin);
 }
@@ -890,6 +1028,10 @@ datablock StaticShapeData(Snowman) {
 	renderDistance = "50";
 };
 
+/**
+ * @param {StaticShapeData} %this
+ * @param {StaticShape} %obj
+ */
 function Snowman::onAdd(%this, %obj) {
 	if (%obj.skin $= "") {
 		%skin = %this.skin[getRandom(0, %this.skins - 1)];
@@ -953,18 +1095,21 @@ datablock StaticShapeData(SockwGame) {
 	skin[1]  = "Andrew";
 	skin[2]  = "base";
 	skin[3]  = "Buzzmusic";
-	skin[4]  = "Dierking";
-	skin[5]  = "gitbot";
-	skin[6]  = "HiGuy";
-	skin[7]  = "hperks";
-	skin[8]  = "Jack";
-	skin[9]  = "Jeff";
-	skin[10] = "Kalle";
-	skin[11] = "Kurt";
-	skin[12] = "Matan";
-	skin[13] = "RDs";
-	skin[14] = "Regislian";
-	skins = 15;
+	skin[4]  = "Connie";
+	skin[5]  = "Dierking";
+	skin[6]  = "gitbot";
+	skin[7]  = "HiGuy";
+	skin[8]  = "hperks";
+	skin[9]  = "Jack";
+	skin[10] = "Jean";
+	skin[11]  = "Jeff";
+	skin[12] = "Kalle";
+	skin[13] = "Kurt";
+	skin[14] = "Matan";
+	skin[15] = "RDs";
+	skin[16] = "Regislian";
+	skin[17] = "ShadowVisions";
+	skins = 18;
 	category = "Xmas";
 	renderDistance = "20";
 };
@@ -977,18 +1122,21 @@ datablock StaticShapeData(SockwGift) {
 	skin[1]  = "Andrew";
 	skin[2]  = "base";
 	skin[3]  = "Buzzmusic";
-	skin[4]  = "Dierking";
-	skin[5]  = "gitbot";
-	skin[6]  = "HiGuy";
-	skin[7]  = "hperks";
-	skin[8]  = "Jack";
-	skin[9]  = "Jeff";
-	skin[10] = "Kalle";
-	skin[11] = "Kurt";
-	skin[12] = "Matan";
-	skin[13] = "RDs";
-	skin[14] = "Regislian";
-	skins = 15;
+	skin[4]  = "Connie";
+	skin[5]  = "Dierking";
+	skin[6]  = "gitbot";
+	skin[7]  = "HiGuy";
+	skin[8]  = "hperks";
+	skin[9]  = "Jack";
+	skin[10] = "Jean";
+	skin[11]  = "Jeff";
+	skin[12] = "Kalle";
+	skin[13] = "Kurt";
+	skin[14] = "Matan";
+	skin[15] = "RDs";
+	skin[16] = "Regislian";
+	skin[17] = "ShadowVisions";
+	skins = 18;
 	category = "Xmas";
 	renderDistance = "20";
 };
@@ -1001,22 +1149,29 @@ datablock StaticShapeData(SockwNobody) {
 	skin[1]  = "Andrew";
 	skin[2]  = "base";
 	skin[3]  = "Buzzmusic";
-	skin[4]  = "Dierking";
-	skin[5]  = "gitbot";
-	skin[6]  = "HiGuy";
-	skin[7]  = "hperks";
-	skin[8]  = "Jack";
-	skin[9]  = "Jeff";
-	skin[10] = "Kalle";
-	skin[11] = "Kurt";
-	skin[12] = "Matan";
-	skin[13] = "RDs";
-	skin[14] = "Regislian";
-	skins = 15;
+	skin[4]  = "Connie";
+	skin[5]  = "Dierking";
+	skin[6]  = "gitbot";
+	skin[7]  = "HiGuy";
+	skin[8]  = "hperks";
+	skin[9]  = "Jack";
+	skin[10] = "Jean";
+	skin[11]  = "Jeff";
+	skin[12] = "Kalle";
+	skin[13] = "Kurt";
+	skin[14] = "Matan";
+	skin[15] = "RDs";
+	skin[16] = "Regislian";
+	skin[17] = "ShadowVisions";
+	skins = 18;
 	category = "Xmas";
 	renderDistance = "20";
 };
 
+/**
+ * @param {StaticShapeData} %this
+ * @param {StaticShape} %obj
+ */
 function SockwGame::onAdd(%this, %obj) {
 	if (%obj.skin $= "") {
 		%skin = %this.skin[getRandom(0, %this.skins - 1)];
@@ -1026,6 +1181,10 @@ function SockwGame::onAdd(%this, %obj) {
 	}
 }
 
+/**
+ * @param {StaticShapeData} %this
+ * @param {StaticShape} %obj
+ */
 function SockwGift::onAdd(%this, %obj) {
 	if (%obj.skin $= "") {
 		%skin = %this.skin[getRandom(0, %this.skins - 1)];
@@ -1035,6 +1194,10 @@ function SockwGift::onAdd(%this, %obj) {
 	}
 }
 
+/**
+ * @param {StaticShapeData} %this
+ * @param {StaticShape} %obj
+ */
 function SockwNobody::onAdd(%this, %obj) {
 	if (%obj.skin $= "") {
 		%skin = %this.skin[getRandom(0, %this.skins - 1)];
@@ -1052,3 +1215,50 @@ datablock StaticShapeData(TheGameBox) {
 	category = "Xmas";
 	renderDistance = "20";
 };
+
+//-----------------------------------------------------------------------------
+
+datablock ItemData(GiftGemItem : GemItem) {
+	shapeFile = "platinum/data/shapes/Xmas/giftbox/Giftbox.dts";
+	category = "Xmas";
+	pickupName = "a gift!";
+};
+
+datablock ItemData(GiftGemItemRed : GemItemRed) {
+	shapeFile = "platinum/data/shapes/Xmas/giftbox/Giftbox.dts";
+	category = "Xmas";
+	pickupName = "a gift!";
+	skin = "red";
+};
+
+datablock ItemData(GiftGemItemYellow : GemItemYellow) {
+	shapeFile = "platinum/data/shapes/Xmas/giftbox/Giftbox.dts";
+	category = "Xmas";
+	pickupName = "a gift!";
+	skin = "yellow";
+};
+
+datablock ItemData(GiftGemItemBlue : GemItemBlue) {
+	shapeFile = "platinum/data/shapes/Xmas/giftbox/Giftbox.dts";
+	category = "Xmas";
+	pickupName = "a gift!";
+	skin = "blue";
+};
+
+function GiftGemItem::onAdd(%this, %obj) {
+	Gem::onAdd(%this, %obj);
+	%obj._huntDatablock = %this.getName();
+}
+function GiftGemItemRed::onAdd(%this, %obj) {
+	Gem::onAdd(%this, %obj);
+	%obj._huntDatablock = %this.getName();
+}
+function GiftGemItemYellow::onAdd(%this, %obj) {
+	Gem::onAdd(%this, %obj);
+	%obj._huntDatablock = %this.getName();
+}
+function GiftGemItemBlue::onAdd(%this, %obj) {
+	Gem::onAdd(%this, %obj);
+	%obj._huntDatablock = %this.getName();
+}
+

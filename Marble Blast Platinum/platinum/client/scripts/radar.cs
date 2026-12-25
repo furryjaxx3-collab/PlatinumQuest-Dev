@@ -168,6 +168,9 @@ function RadarBuildSearch() {
 	$RadarBuild = schedule(1000, 0, "RadarBuildSearch");
 }
 
+/**
+ * @param {SceneObject} %object
+ */
 function Radar::AddTarget(%object, %bitmap) {
 	if (!shouldShowRadar())
 		return;
@@ -183,6 +186,9 @@ function Radar::AddTarget(%object, %bitmap) {
 	TargetGroup.add(%script);
 }
 
+/**
+ * @param {SceneObject} %object
+ */
 function Radar::RemoveTarget(%object) {
 	if (isObject(%object))
 		%script = "RadarTarget" @ %object.getID();
@@ -229,6 +235,9 @@ function Radar::ClearTargets() {
 }
 
 /// Called back from C++
+/**
+ * @param {GuiBitmapCtrl} %dot
+ */
 function Radar::setDot(%dot, %pos, %extent, %bitmap, %reset) {
 	if (%reset) {
 		%dot.bitmapRotation = "";
@@ -308,7 +317,7 @@ function radarSwitch(%val) {
 	if (!shouldShowRadar())
 		return;
 
-	%forceOn = MissionInfo.forceRadar;
+	//%forceOn = MissionInfo.forceRadar;
 	%mode = $pref::RadarMode;
 
 	//Find the next mode
@@ -367,6 +376,9 @@ function radarShouldShowFinish(%items) {
 	return ClientMode::callback("radarShowShouldFinish", false, %items);
 }
 
+/**
+ * @param {ShapeBase} %object
+ */
 function radarShouldShow(%object) {
 	//Ask the mode first
 	if (!ClientMode::callback("radarShouldShowObject", true, %object)) {
@@ -462,6 +474,10 @@ function radarShouldShow(%object) {
 	return isFile(%bitmap);
 }
 
+/**
+ * @param {ShapeBase} %object
+ * @returns {GuiBitmapCtrl}
+ */
 function Radar::AddDot(%object, %bitmap) {
 	if (!shouldShowRadar())
 		return;
@@ -507,7 +523,14 @@ function Radar::AddDot(%object, %bitmap) {
 				}
 			} else if (%class $= "Item") {
 				if (stripos(%name, "GemItem") != -1) {
-					%bitmap = $userMods @ "/client/ui/mp/radar/GemItem" @ %skin @ ".png";
+					if (stripos(%name, "Gift") != -1)
+					{
+						%bitmap = $userMods @ "/client/ui/mp/radar/GiftGemItem" @ %skin @ ".png";
+					}
+					else
+					{
+						%bitmap = $userMods @ "/client/ui/mp/radar/GemItem" @ %skin @ ".png";
+					}
 				} else if (stripos(%name, "CandyItem") == -1) {
 					%skin = "none";
 				}
@@ -547,6 +570,9 @@ $RadarColor["platinum"]  = "128 128 128 255";
 $RadarColor["white"]     = "255 255 255 255";
 $RadarColor["rainbow"]  = "75 0 130 255";
 
+/**
+ * @param {GuiBitmapCtrl} %dot
+ */
 function RadarSetDotColor(%dot, %skin, %angle) {
 	%dot.setBitmap("platinum/client/ui/mp/radar/Pointer.png");
 	%dot.bitmapRotation = -mRadToDeg(%angle);

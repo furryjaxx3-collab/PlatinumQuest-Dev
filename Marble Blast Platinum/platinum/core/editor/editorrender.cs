@@ -45,6 +45,9 @@
 //   - consoleLineWidth
 //------------------------------------------------------------------------------
 
+/**
+ * @param {WorldEditor} %this
+ */
 function WorldEditor::renderBox(%this, %box, %thickness) {
 	%this.renderLine(getWord(%box, 0) SPC getWord(%box, 1) SPC getWord(%box, 2), getWord(%box, 0) SPC getWord(%box, 1) SPC getWord(%box, 5), %thickness);
 	%this.renderLine(getWord(%box, 3) SPC getWord(%box, 1) SPC getWord(%box, 2), getWord(%box, 3) SPC getWord(%box, 1) SPC getWord(%box, 5), %thickness);
@@ -62,6 +65,9 @@ function WorldEditor::renderBox(%this, %box, %thickness) {
 	%this.renderLine(getWord(%box, 3) SPC getWord(%box, 1) SPC getWord(%box, 5), getWord(%box, 3) SPC getWord(%box, 4) SPC getWord(%box, 5), %thickness);
 }
 
+/**
+ * @param {WorldEditor} %this
+ */
 function WorldEditor::renderArrow(%this, %start, %end) {
 	%this.renderLine(%start,%end);
 	%mat = MatrixPoint(%end SPC "1 0 0 0",%start);
@@ -75,16 +81,24 @@ function WorldEditor::renderArrow(%this, %start, %end) {
 	%this.renderLine(%end,%right);
 }
 
+/**
+ * @param {SpawnSphere} %this
+ * @param {WorldEditor} %editor
+ */
 function SpawnSphere::onEditorRender(%this, %editor, %selected, %expanded) {
-	if (%selected $= "true") {
+	if (%selected) {
 		%editor.consoleFrameColor = "255 0 0";
 		%editor.consoleFillColor = "0 0 0 0";
 		%editor.renderSphere(%this.getWorldBoxCenter(), %this.radius, 1);
 	}
 }
 
+/**
+ * @param {AudioEmitter} %this
+ * @param {WorldEditor} %editor
+ */
 function AudioEmitter::onEditorRender(%this, %editor, %selected, %expanded) {
-	if (%selected $= "true" && %this.is3D && !%this.useProfileDescription) {
+	if (%selected && %this.is3D && !%this.useProfileDescription) {
 		%editor.consoleFillColor = "0 0 0 0";
 
 		%editor.consoleFrameColor = "255 0 0";
@@ -102,18 +116,25 @@ function renderTest() {
 	EWorldEditor.rendercircle("10 0 0", "0 0 0", 1, 360);
 }
 
+/**
+ * @param {PathedInterior} %this
+ */
 function PathedInterior::onEditorRender(%this, %editor, %selected, %expanded) {
-	if (%selected $= "false")
+	if (!%selected)
 		return;
 
+	/** @type {SimGroup} */
 	%group = %this.getGroup();
 	for (%i = 0; %i < %group.getCount(); %i ++)
 		if (%group.getObject(%i).getClassName() $= "Path")
 			%group.getObject(%i).onEditorRender(%editor, %selected, %expanded);
 }
 
-function Path::onEditorRender(%this, %editor, %selected, %expanded) {
-	if (%selected $= "false")
+/**
+ * @param {Path} %this
+ */
+function Path::onEditorRender(%this, %editor, %selected, %expanded, %time) {
+	if (!%selected)
 		return;
 	if (%this.getCount() == 0)
 		return;
@@ -124,33 +145,33 @@ function Path::onEditorRender(%this, %editor, %selected, %expanded) {
 
 	$Editor::LastRender[%this] = $Sim::Time;
 
-	%time = 999999999999;
-	// Test for a TriggerGotoTarget
-	%group = %this.getGroup();
-	%count = %group.getCount();
-	for (%i = 0; %i < %count; %i ++) {
-		%obj = %group.getObject(%i);
-		if (%obj.getClassName() $= "Trigger" && %obj.getDataBlock().getName() $= "TriggerGotoTarget")
-			%time = %obj.targetTime;
-	}
+	if(%time $= "")
+		%time = 999999999999;
 
 	%group = %this;
 	%count = %group.getCount();
 	for (%i = 1; %i < %count; %i++) {
 		if (%prevObj $= "")
+			/** @type {Marker} */
 			%prevObj = %group.getObject(0);
 		if (%prev2Obj $= "")
 			%prev2Obj = %group.getObject(0);
 
 		if (%time < 0)
 			break;
-		%amt = 1.0;
-		%time -= %prevObj.msToNext;
-		if (%time < 0) {
-			%amt = (%prevObj.msToNext + %time) / %prevObj.msToNext;
+		%segTime = %prevObj.msToNext;
+
+		if (%time <= %segTime) {
+			%amt = %time / %segTime;
+			%time = -1; // stop next loop
+		} 
+		else {
+			%amt = 1.0;
+			%time -= %segTime;
 		}
 		%amt = max(min(1, %amt), 0);
 
+		/** @type {Marker} */
 		%obj = %group.getObject(%i);
 		%futureObj = (%group.getCount() == %i + 1 ? %group.getObject(0) : %group.getObject(%i + 1));
 
@@ -204,12 +225,17 @@ function Path::onEditorRender(%this, %editor, %selected, %expanded) {
 }
 
 // Yoink'd from PQ
+/**
+ * @param {Marker} %this
+ * @param {Marker} %this
+ */
 function Marker::onEditorRender(%this, %editor, %selected, %expanded) {
-	if (%selected $= "false")
+	if (!%selected)
 		return;
 
 	%group = %this.getGroup();
-	%group.onEditorRender(%editor, %selected, %expanded);
+	if(%group.getClassName() $= "Path")
+		%group.onEditorRender(%editor, %selected, %expanded);
 }
 
 //function Item::onEditorRender(%this, %editor, %selected, %expanded)
@@ -222,16 +248,33 @@ function Marker::onEditorRender(%this, %editor, %selected, %expanded) {
 //   }
 //}
 
+/**
+ * @param {Trigger} %this
+ * @param {Trigger} %this
+ */
 function Trigger::onEditorRender(%this, %editor, %selected, %expanded) {
 	%this.getDataBlock().onEditorRender(%this, %editor, %selected, %expanded);
 }
+/**
+ * @param {Item} %this
+ * @param {Item} %this
+ */
 function Item::onEditorRender(%this, %editor, %selected, %expanded) {
 	%this.getDataBlock().onEditorRender(%this, %editor, %selected, %expanded);
 }
+/**
+ * @param {ShapeBase} %this
+ * @param {ShapeBase} %this
+ */
 function ShapeBase::onEditorRender(%this, %editor, %selected, %expanded) {
 	%this.getDataBlock().onEditorRender(%this, %editor, %selected, %expanded);
 }
 
+/**
+ * @param {TriggerData} %this
+ * @param {Trigger} %obj
+ * @param {TriggerData} %this
+ */
 function TriggerData::onEditorRender(%this, %obj, %editor, %selected, %expanded) {
 	if (isServerMovingObject(%obj)) {
 		%editor.consoleFrameColor = "255 0 0";
@@ -242,6 +285,11 @@ function TriggerData::onEditorRender(%this, %obj, %editor, %selected, %expanded)
 		}
 	}
 }
+/**
+ * @param {ItemData} %this
+ * @param {Item} %obj
+ * @param {ItemData} %this
+ */
 function ItemData::onEditorRender(%this, %obj, %editor, %selected, %expanded) {
 	if (isServerMovingObject(%obj)) {
 		%editor.consoleFrameColor = "255 0 0";
@@ -252,6 +300,11 @@ function ItemData::onEditorRender(%this, %obj, %editor, %selected, %expanded) {
 		}
 	}
 }
+/**
+ * @param {ShapeBaseData} %this
+ * @param {ShapeBase} %obj
+ * @param {ShapeBaseData} %this
+ */
 function ShapeBaseData::onEditorRender(%this, %obj, %editor, %selected, %expanded) {
 	if (isServerMovingObject(%obj)) {
 		%editor.consoleFrameColor = "255 0 0";
@@ -263,8 +316,13 @@ function ShapeBaseData::onEditorRender(%this, %obj, %editor, %selected, %expande
 	}
 }
 
+/**
+ * @param {TriggerData} %this
+ * @param {Trigger} %obj
+ * @param {AlterGravityTrigger} %this
+ */
 function AlterGravityTrigger::onEditorRender(%this, %obj, %editor, %selected, %expanded) {
-	if (%selected $= "true") {
+	if (%selected) {
 		//Find the normal / radius for the rings
 		%box = %obj.getWorldBox();
 
@@ -310,8 +368,13 @@ function AlterGravityTrigger::onEditorRender(%this, %obj, %editor, %selected, %e
 	}
 }
 
+/**
+ * @param {TriggerData} %this
+ * @param {Trigger} %obj
+ * @param {GravityWellTrigger} %this
+ */
 function GravityWellTrigger::onEditorRender(%this, %obj, %editor, %selected, %expanded) {
-	if (%selected $= "true") {
+	if (%selected) {
 		%center = (getWordCount(%obj.custompoint) == 3 ? %obj.custompoint : %obj.getWorldBoxCenter());
 		%radius = GravityPointTrigger_getRadius("GravityPointTrigger", %obj);
 		if (%radius == -1) {
@@ -367,8 +430,13 @@ function GravityWellTrigger::onEditorRender(%this, %obj, %editor, %selected, %ex
 	}
 }
 
+/**
+ * @param {TriggerData} %this
+ * @param {Trigger} %obj
+ * @param {GravityPointTrigger} %this
+ */
 function GravityPointTrigger::onEditorRender(%this, %obj, %editor, %selected, %expanded) {
-	if (%selected $= "true") {
+	if (%selected) {
 		%center = (getWordCount(%obj.custompoint) == 3 ? %obj.custompoint : %obj.getWorldBoxCenter());
 		%radius = GravityPointTrigger_getRadius("GravityPointTrigger", %obj);
 		if (%radius == -1) {
@@ -408,8 +476,13 @@ function GravityPointTrigger::onEditorRender(%this, %obj, %editor, %selected, %e
 	}
 }
 
+/**
+ * @param {TriggerData} %this
+ * @param {Trigger} %obj
+ * @param {GravityTrigger} %this
+ */
 function GravityTrigger::onEditorRender(%this, %obj, %editor, %selected, %expanded) {
-	if (%selected $= "true") {
+	if (%selected) {
 		//Find the normal / radius for the rings
 		%box = %obj.getWorldBox();
 
@@ -438,8 +511,13 @@ function GravityTrigger::onEditorRender(%this, %obj, %editor, %selected, %expand
 	}
 }
 
+/**
+ * @param {Cannon} %this
+ * @param {SceneObject} %obj
+ * @param {Cannon} %this
+ */
 function Cannon::onEditorRender(%this, %obj, %editor, %selected, %expanded) {
-	if (%selected $= "true") {
+	if (%selected) {
 		if (%obj.instant) {
 			%cannon = %obj;
 
@@ -510,14 +588,25 @@ function Cannon::onEditorRender(%this, %obj, %editor, %selected, %expanded) {
 	}
 }
 
+/**
+ * @param {StaticShapeData} %this
+ * @param {StaticShape} %obj
+ * @param {HelpBubble} %this
+ */
 function HelpBubble::onEditorRender(%this, %obj, %editor, %selected, %expanded) {
-	if (%selected $= "true") {
+	if (%selected) {
 		%editor.renderSphere(%obj.getPosition(), %obj.triggerRadius, 2);
 	}
 }
 
+/**
+ * @param {StaticShapeData} %this
+ * @param {StaticShape} %obj
+ * @param {PathNode} %this
+ * @param {SimObject} %first
+ */
 function PathNode::onEditorRender(%this, %obj, %editor, %selected, %expanded, %segments, %first, %prev) {
-	if (%selected $= "true") {
+	if (%selected) {
 		//If we're the first node
 		if (%first $= "") {
 			//Some initial conditions
@@ -567,8 +656,13 @@ function PathNode::onEditorRender(%this, %obj, %editor, %selected, %expanded, %s
 	}
 }
 
+/**
+ * @param {StaticShapeData} %this
+ * @param {StaticShape} %obj
+ * @param {BezierHandle} %this
+ */
 function BezierHandle::onEditorRender(%this, %obj, %editor, %selected, %expanded) {
-	if (%selected $= "true") {
+	if (%selected) {
 		if (isObject(%obj.parent)) {
 			%obj.parent.onEditorRender(%editor, %selected, %expanded);
 		}
@@ -578,6 +672,11 @@ function BezierHandle::onEditorRender(%this, %obj, %editor, %selected, %expanded
 	}
 }
 
+/**
+ * @param {TriggerData} %this
+ * @param {Trigger} %obj
+ * @param {LapsCounterTrigger} %this
+ */
 function LapsCounterTrigger::onEditorRender(%this, %obj, %editor, %selected, %expanded) {
 	if (!%obj.enableRespawning) {
 		return;
@@ -588,6 +687,11 @@ function LapsCounterTrigger::onEditorRender(%this, %obj, %editor, %selected, %ex
 	%editor.renderArrow(MatrixPos(%trans), VectorAdd(%trans, %forward));
 }
 
+/**
+ * @param {TriggerData} %this
+ * @param {Trigger} %obj
+ * @param {LapsCheckpoint} %this
+ */
 function LapsCheckpoint::onEditorRender(%this, %obj, %editor, %selected, %expanded) {
 	if (!%obj.enableRespawning) {
 		return;
@@ -600,10 +704,30 @@ function LapsCheckpoint::onEditorRender(%this, %obj, %editor, %selected, %expand
 
 //Draw a line from a Teleport Trigger to it's destination when selected.
 //Could be useful if a level has many teleport triggers and many destination triggers. ~Connie
+/**
+ * @param {TriggerData} %this
+ * @param {Trigger} %obj
+ * @param {TeleportTrigger} %this
+ */
 function TeleportTrigger::onEditorRender(%this, %obj, %editor, %selected, %expanded) {
-	if (%selected $= "true") {
+	if (%selected) {
 		%teltrig = %obj;
 		%destination = %obj.destination.getId();
 		%editor.renderLine(%teltrig.getWorldBoxCenter(), %destination.getWorldBoxCenter(), 2);
+	}
+}
+
+/**
+ * @param {TriggerData} %this
+ * @param {Trigger} %obj
+ * @param {TriggerGotoTarget} %this
+ */
+function TriggerGotoTarget::onEditorRender(%this, %obj, %editor, %selected, %expanded) {
+	if(%selected) {
+		/** @type {SimGroup} */
+		%group = %obj.getGroup();
+		for (%i = 0; %i < %group.getCount(); %i ++)
+			if (%group.getObject(%i).getClassName() $= "Path")
+				%group.getObject(%i).onEditorRender(%editor, %selected, %expanded, %obj.targetTime);
 	}
 }

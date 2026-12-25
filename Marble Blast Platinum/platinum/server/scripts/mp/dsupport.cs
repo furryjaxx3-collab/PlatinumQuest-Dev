@@ -124,6 +124,18 @@ function printStatus() {
 	$printStatus = schedule(100, 0, printStatus);
 }
 
+function redownloadMarblelandLists() {
+	%intervalTime = 60000; // 1 minute, in milliseconds
+	if (getRealPlayerCount() == 0) {
+		// increase the interval time if there are no players to reduce unnecessary downloads
+		%intervalTime = 21600000; // 6 hours, in milliseconds
+	}
+	if (getSimTime() - $Marbleland::LastRetrievalTime > %intervalTime) {
+		echo("Redownloading Marbleland Lists...");
+		marblelandRedownloadLists();
+	}
+}
+
 function dedicatedUpdate() {
 	if (getRealPlayerCount() > 0) {
 		if (!isObject(GameConnection::getHost()) || GameConnection::getHost().isFake()) {
@@ -133,9 +145,13 @@ function dedicatedUpdate() {
 		//No players left, cancel the load
 		lobbyReturn();
 		resetSettings();
+		redownloadMarblelandLists(); // update the marbleland list while we're at it since we have nothing better to do
 	}
 }
 
+/**
+ * @param {SimObject} %oldHost
+ */
 function dedicatedFindNewHost(%oldHost) {
 	//resetSettings();
 	if (isObject(%oldHost)) {
@@ -160,6 +176,9 @@ function dedicatedFindNewHost(%oldHost) {
 	MPinitLoops();
 }
 
+/**
+ * @param {GameConnection} %this
+ */
 function GameConnection::injectScripts(%this) {
 	//Nope
 }
@@ -216,6 +235,9 @@ function resetSettings() {
 	}
 }
 
+/**
+ * @param {GameConnection} %this
+ */
 function GameConnection::sendInfo(%this) {
 	saveSettings();
 
@@ -225,6 +247,9 @@ function GameConnection::sendInfo(%this) {
 	%this.sendGameModes();
 }
 
+/**
+ * @param {GameConnection} %this
+ */
 function GameConnection::sendGameModes(%this) {
 	for (%i = 0; %i < ModeInfoGroup.getCount(); %i ++) {
 		%mode = ModeInfoGroup.getObject(%i);

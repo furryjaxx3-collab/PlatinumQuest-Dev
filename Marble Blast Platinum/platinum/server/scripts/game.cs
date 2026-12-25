@@ -164,6 +164,7 @@ function MPinitLoops() {
 	MPUpdateGhostCollision();
 	serverBlastUpdate();
 	MPSyncClocks();
+	MPScoreLoop();
 	// We want this to be called!
 	schedule(1000, 0, MPUpdateGhostCollision);
 }
@@ -319,12 +320,11 @@ function onMissionReset() {
 	endFireWorks();
 	resetCannons();
 
-	if (mp() && $MPPref::Server::DoubleSpawnGroups || isCompetitiveMode()) {
-		$MP::ScoreSendingDisabled = true;
-	}
-
-	if (mp() && !isCompetitiveMode() && !$MPPref::Server::DoubleSpawnGroups) {
+	if (mp()) {
 		$MP::ScoreSendingDisabled = false;
+		if ($MPPref::Server::DoubleSpawnGroups) {
+			$MP::ScoreSendingDisabled = true;
+		}
 	}
 
 	chooseSharedSpawnPoint();
@@ -359,23 +359,40 @@ function onMissionReset() {
 	}
 	MissionStartup();
 
-	//Stop replays
-	commandToAll('StopReplays');
-	if (isObject(PlaybackGhostGroup)) {
-		while (PlaybackGhostGroup.getCount()) {
-			PlaybackGhostGroup.getObject(0).delete();
+	// Start/stop the rrec race, if set
+	// MissionInfo.replays has been unused for a long time, but i'll keep it since there's still code for it in the editor ~ Keppy
+	if($Playback::Ghost || MissionInfo.replays > 0) {
+		commandToAll('RestartReplays');
+
+		if($Playback::CurrentFile !$= "") {
+			if (!isObject(PlaybackGhostGroup) || PlaybackGhostGroup.getCount() == 0)
+				playbackGhost($Playback::CurrentFile);
+		} else {
+			$Playback::Ghost = false;
+			if (isObject(PlaybackGhostGroup)) {
+				while (PlaybackGhostGroup.getCount() > 0) {
+					%player = PlaybackGhostGroup.getObject(0);
+					%player.client.delete();
+					%player.delete();
+				}
+			} else {
+				MissionCleanup.add(new SimGroup(PlaybackGhostGroup));
+			}
+
+			commandToAll('StopReplays');
 		}
-	} else {
-		MissionCleanup.add(new SimGroup(PlaybackGhostGroup));
-	}
-	//Start replays
-	for (%i = 0; %i < MissionInfo.replays; %i ++) {
-		cancel($Playback::GhostSchedule[%i]);
-		%delay = MissionInfo.replayTime[%i];
-		$Playback::GhostSchedule[%i] = schedule(%delay, 0, playbackGhost, MissionInfo.replay[%i], %delay);
+
+		for (%i = 0; %i < MissionInfo.replays; %i ++) {
+			cancel($Playback::GhostSchedule[%i]);
+			%delay = MissionInfo.replayTime[%i];
+			$Playback::GhostSchedule[%i] = schedule(%delay, 0, playbackGhost, MissionInfo.replay[%i], %delay);
+		}
 	}
 }
 
+/**
+ * @param {SimGroup} %this
+ */
 function SimGroup::onMissionReset(%this) {
 	if (%this.resetting) //It's apparently inside itself.. Shit
 		return;
@@ -386,9 +403,15 @@ function SimGroup::onMissionReset(%this) {
 	%this.resetting = "";
 }
 
+/**
+ * @param {SimObject} %this
+ */
 function SimObject::onMissionReset(%this) {
 }
 
+/**
+ * @param {GameBase} %this
+ */
 function GameBase::onMissionReset(%this) {
 	%this.getDataBlock().initFX(%this);
 	%this.getDataBlock().onMissionReset(%this);
@@ -531,6 +554,9 @@ function setGameState(%state) {
 	call("serverState" @ %state);
 }
 
+/**
+ * @param {GameConnection} %this
+ */
 function GameConnection::setGameState(%this, %state) {
 	if ($Server::Lobby)
 		return;
@@ -549,6 +575,9 @@ function GameConnection::setGameState(%this, %state) {
 	});
 }
 
+/**
+ * @param {GameConnection} %this
+ */
 function GameConnection::stateWaiting(%this) {
 	%this.setMessage("");
 	%this.schedule(500, setMessage, "waiting");
@@ -585,6 +614,9 @@ function serverStateEnd() {
 	Time::stop();
 }
 
+/**
+ * @param {GameConnection} %this
+ */
 function GameConnection::stateStart(%this) {
 	%this.setMessage("");
 	%this.setGemCount(%this.getGemCount());
@@ -606,6 +638,9 @@ function GameConnection::stateStart(%this) {
 	}
 }
 
+/**
+ * @param {GameConnection} %this
+ */
 function GameConnection::stateReady(%this) {
 	//Because it activates when we leave spectator
 	%this.spawnTime = $Time::CurrentTime;
@@ -620,6 +655,9 @@ function GameConnection::stateReady(%this) {
 
 }
 
+/**
+ * @param {GameConnection} %this
+ */
 function GameConnection::stateSet(%this) {
 	%this.play2d(SetVoiceSfx);
 	%this.setMessage("set");
@@ -629,6 +667,9 @@ function GameConnection::stateSet(%this) {
 		%this.stateSchedule = %this.schedule(1500, "setGameState", "Go");
 }
 
+/**
+ * @param {GameConnection} %this
+ */
 function GameConnection::stateGo(%this) {
 	%this.play2d(GetRollingVoiceSfx);
 	%this.setMessage("go", 2000);
@@ -641,6 +682,9 @@ function GameConnection::stateGo(%this) {
 	%this.player.setMode(Normal);
 }
 
+/**
+ * @param {GameConnection} %this
+ */
 function GameConnection::stateEnd(%this) {
 	%this.lastScore = %this.gemCount;
 	%this.playing = false;
@@ -666,7 +710,25 @@ function GameConnection::stateEnd(%this) {
 
 //-----------------------------------------------------------------------------
 
+/**
+ * @param {GameConnection} %this
+ */
 function GameConnection::incBonusTime(%this,%dt) {
+	if (shouldUseIndividualClocks()) {
+		//Only this client's own clock is affected
+		if (%dt < 0) {
+			//Penalties apply immediately
+			%this.totalBonus += %dt;
+			%this.clockTime = add64_int(%this.clockTime, -%dt);
+			if (%this.clockTime > 5999999)
+				%this.clockTime = 5999999;
+		} else {
+			%this.bonusTime += %dt;
+		}
+		%this.syncClock();
+		return;
+	}
+
 	Time::addBonusTime(%dt);
 
 	if ($Server::ServerType $= "MultiPlayer") {
@@ -683,6 +745,9 @@ function GameConnection::incBonusTime(%this,%dt) {
 }
 
 
+/**
+ * @param {GameConnection} %this
+ */
 function GameConnection::onClientEnterGame(%this) {
 	// Create a new camera object.
 	%this.camera = new Camera() {
@@ -787,6 +852,9 @@ function GameConnection::onClientEnterGame(%this) {
 	});
 }
 
+/**
+ * @param {GameConnection} %this
+ */
 function GameConnection::onClientLeaveGame(%this) {
 	if (%this.player.isFrozen) {
 		%this.player.iceShard.getDatablock().unfreeze(%this.player.iceShard, %this.player, true);
@@ -814,6 +882,9 @@ function GameConnection::onClientLeaveGame(%this) {
 	});
 }
 
+/**
+ * @param {GameConnection} %this
+ */
 function GameConnection::deletePlayer(%this) {
 	// delete the trail emitter
 	for (%i = 0; %i < %this.player.trailEmitters; %i ++) {
@@ -834,20 +905,29 @@ function GameConnection::deletePlayer(%this) {
 	%this.player = "";
 }
 
+/**
+ * @param {GameConnection} %this
+ */
 function GameConnection::sendEndGameScores(%this) {
 	%score = Mode::callback("getFinalScore", $ScoreType::Time TAB $Time::CurrentTime, new ScriptObject() {
 		client = %this;
 		_delete = true;
 	});
 
-	commandToClient(%this, 'EndGameSetup', %score, $Time::ElapsedTime, $Time::TotalBonus, $Game::FinishClient.index);
+	%bonus = shouldUseIndividualClocks() ? %this.totalBonus : $Time::TotalBonus;
+
+	commandToClient(%this, 'EndGameSetup', %score, $Time::ElapsedTime, %bonus, $Game::FinishClient.index);
 }
 
+/**
+ * @param {GameConnection} %this
+ */
 function GameConnection::resetStats(%this) {
 	// Reset game stats
 	%this.bonusTime = 0;
 	%this.gemCount = 0;
 	%this.totalBonus = 0;
+	%this.oobCount = 0;
 
 	%this.gemsFound[1] = 0;
 	%this.gemsFound[2] = 0;
@@ -869,6 +949,9 @@ function GameConnection::resetStats(%this) {
 
 //-----------------------------------------------------------------------------
 
+/**
+ * @param {GameConnection} %this
+ */
 function GameConnection::onEnterPad(%this) {
 	if (Mode::callback("onEnterPad", false, new ScriptObject() {
 		client = %this;
@@ -901,6 +984,9 @@ function GameConnection::onEnterPad(%this) {
 	}
 }
 
+/**
+ * @param {GameConnection} %this
+ */
 function GameConnection::canFinish(%this) {
 	//Can finish on OOB only if
 	// - Not PQ
@@ -921,6 +1007,9 @@ function GameConnection::canFinish(%this) {
 	});
 }
 
+/**
+ * @param {GameConnection} %this
+ */
 function GameConnection::getFinishMessage(%this) {
 	//OOB finish is fucking stupid because of backwards compatibility.
 	// There's not really any good message we can put here that won't be wrong
@@ -955,6 +1044,9 @@ function GameConnection::getFinishMessage(%this) {
 	return "Congratulations! You\'ve finished!";
 }
 
+/**
+ * @param {GameConnection} %this
+ */
 function GameConnection::onLeavePad(%this) {
 	Mode::callback("onLeavePad", "", new ScriptObject() {
 		client = %this;
@@ -965,6 +1057,9 @@ function GameConnection::onLeavePad(%this) {
 
 //-----------------------------------------------------------------------------
 
+/**
+ * @param {GameConnection} %this
+ */
 function GameConnection::onOutOfBounds(%this, %hideMessage) {
 	if ($Game::State $= "End")
 		return;
@@ -1002,6 +1097,7 @@ function GameConnection::onOutOfBounds(%this, %hideMessage) {
 	commandToClient(%this, 'LockPowerup', true);
 
 	%this.incrementOOBCounter(); // Moved to clientCmds
+	%this.oobCount++;
 	%this.sendCallback("OnOutOfBounds");
 
 	if (!isEventPending(%this.respawnSchedule)) {
@@ -1016,13 +1112,23 @@ function GameConnection::onOutOfBounds(%this, %hideMessage) {
 	serverCbOnOutOfBounds(%this);
 }
 
+/**
+ * @param {Marble} %this
+ */
 function Marble::onOOBClick(%this) {
 }
 
+/**
+ * @param {GameConnection} %this
+ */
 function GameConnection::onDestroyed(%this) {
 	//Nothing
 }
 
+/**
+ * @param {GameConnection} %this
+ * @param {Item} %gem
+ */
 function GameConnection::onFoundGem(%this,%amount,%gem) {
 	%ret = $LB::LoggedIn || $Server::Dedicated;
 	if (%ret && $platform $= "windows") {
@@ -1058,6 +1164,9 @@ function GameConnection::onFoundGem(%this,%amount,%gem) {
 
 //-----------------------------------------------------------------------------
 
+/**
+ * @param {GameConnection} %this
+ */
 function GameConnection::spawnPlayer(%this, %spawnPoint) {
 	// Combination create player and drop him somewhere
 	if (%spawnPoint $= "")
@@ -1075,6 +1184,9 @@ function GameConnection::spawnPlayer(%this, %spawnPoint) {
 	});
 }
 
+/**
+ * @param {GameConnection} %this
+ */
 function GameConnection::startGame(%this) {
 	// Give the client control of the player
 	%this.setControlObject(%this.player);
@@ -1153,6 +1265,9 @@ function restartLevel(%exitgame) {
 	RtaSpeedrun.missionRestarted();
 }
 
+/**
+ * @param {GameConnection} %this
+ */
 function GameConnection::quickRespawnPlayer(%this) {
 	// If we're finished, don't respawn.
 	if ($Game::State $= "End")
@@ -1170,6 +1285,7 @@ function GameConnection::quickRespawnPlayer(%this) {
 	// So... they want to quick respawn, do they?
 	// They're not getting off *that* easy. No spawn abusing!
 	%this.quickRespawning = true;
+	%this.oobCount++; // Counts the same as falling OOB on the end screen
 	%this.respawnFromOOB();
 	%this.quickRespawning = false;
 
@@ -1179,10 +1295,16 @@ function GameConnection::quickRespawnPlayer(%this) {
 	});
 }
 
+/**
+ * @param {GameConnection} %this
+ */
 function GameConnection::stopRespawn(%this) {
 	%this.respawning = false;
 }
 
+/**
+ * @param {GameConnection} %this
+ */
 function GameConnection::respawnFromOOB(%this) {
 	// If we're finished, don't respawn.
 	if (%ret && $platform $= "windows") {
@@ -1208,6 +1330,9 @@ function GameConnection::respawnFromOOB(%this) {
 	}
 }
 
+/**
+ * @param {GameConnection} %this
+ */
 function GameConnection::respawnPlayer(%this, %respawnPos) {
 	// specators don't need this in mp
 	if (%ret && $platform $= "windows") {
@@ -1295,7 +1420,13 @@ function GameConnection::respawnPlayer(%this, %respawnPos) {
 		_delete = true;
 	});
 	if (%respawn && $Server::ServerType $= "MultiPlayer") {
+		%oldGemCount = %this.getGemCount();
 		%this.restoreCheckpointGemCount();
+
+		%lost = %oldGemCount - %this.getGemCount();
+		if (%lost > 0)
+			commandToAll('GemCountLoss', %this.index, %lost);
+
 		%this.respawnObjects(MissionGroup);
 	}
 
@@ -1323,6 +1454,9 @@ function GameConnection::respawnPlayer(%this, %respawnPos) {
 	return %respawnPos;
 }
 
+/**
+ * @param {GameConnection} %this
+ */
 function GameConnection::restartLevel(%this) {
 	%this.player.oldPowerupData = "";
 	%this.player.oldPowerupObj = "";
@@ -1352,6 +1486,9 @@ function GameConnection::restartLevel(%this) {
 
 //Disable any currently active inventory powerups on the player. Note this does
 // not include non-inventory powerups like the fireball and bubble
+/**
+ * @param {GameConnection} %this
+ */
 function GameConnection::clearInventoryPowerups(%this) {
 	if (!isObject(%this.player))
 		return;
@@ -1395,6 +1532,9 @@ function GameConnection::clearInventoryPowerups(%this) {
 }
 
 //Reset all powerups, calls clearInventoryPowerups and then clears bubble/fireball
+/**
+ * @param {GameConnection} %this
+ */
 function GameConnection::clearAllPowerups(%this) {
 	%this.clearInventoryPowerups();
 
@@ -1416,6 +1556,9 @@ function GameConnection::clearAllPowerups(%this) {
 
 //-----------------------------------------------------------------------------
 
+/**
+ * @param {GameConnection} %this
+ */
 function GameConnection::getMarbleChoice(%this) {
 	%choice = %this.skinChoice;
 
@@ -1428,6 +1571,9 @@ function GameConnection::getMarbleChoice(%this) {
 	return %db TAB %skin TAB %normalize;
 }
 
+/**
+ * @param {GameConnection} %this
+ */
 function GameConnection::createPlayer(%this, %spawnPoint) {
 	if (isObject(%this.player))  {
 		// The client should not have a player currently
@@ -1508,6 +1654,9 @@ function GameConnection::createPlayer(%this, %spawnPoint) {
 	});
 }
 
+/**
+ * @param {GameConnection} %this
+ */
 function GameConnection::sendPlayerId(%this) {
 	//Don't send if we don't have a player
 	if (!isObject(%this.player))
@@ -1517,6 +1666,9 @@ function GameConnection::sendPlayerId(%this) {
 	commandToAll('GhostId', %this.index, %this.player.getSyncId());
 }
 
+/**
+ * @param {GameConnection} %this
+ */
 function GameConnection::sendAllPlayerIds(%this) {
 	for (%i = 0; %i < ClientGroup.getCount(); %i ++) {
 		%client = ClientGroup.getObject(%i);
@@ -1528,6 +1680,9 @@ function GameConnection::sendAllPlayerIds(%this) {
 // Support functions
 //-----------------------------------------------------------------------------
 
+/**
+ * @param {SimGroup} %group
+ */
 function countGems(%group) {
 	// Count up all gems out there are in the world
 	%gems = 0;
@@ -1543,6 +1698,9 @@ function countGems(%group) {
 	return %gems;
 }
 
+/**
+ * @param {SimGroup} %group
+ */
 function countVisibleGems(%group) {
 	// Count up all gems out there are in the world
 	%gems = 0;
@@ -1558,6 +1716,9 @@ function countVisibleGems(%group) {
 	return %gems;
 }
 
+/**
+ * @param {GameConnection} %this
+ */
 function GameConnection::getNearestGem(%this, %highestValue, %filterLeftBehind) {
 	if (isObject(%this.player)) {
 		return getNearestGem(%this.player.getTransform(), %highestValue, %filterLeftBehind);

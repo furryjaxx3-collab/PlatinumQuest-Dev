@@ -25,6 +25,9 @@
 // The PlayGui also contains the hud controls.
 //-----------------------------------------------------------------------------
 
+/**
+ * @param {PlayGui} %this
+ */
 function PlayGui::onWake(%this) {
 	%this.doFPSCounter();
 
@@ -64,6 +67,10 @@ function PlayGui::onWake(%this) {
 			JoystickMap.push();
 		} else {
 			MoveMap.push();
+			if (!lb() && !mp()) {
+				buildPlaytestMap();
+				PlaytestMap.push();
+			}
 		}
 	}
 
@@ -136,6 +143,7 @@ function PlayGui::onWake(%this) {
 	RadarSetMode($Pref::RadarMode);
 	clearMessages();
 	applyGraphicsQuality();
+	%this.applyUISettings();
 
 	%this.positionMessageHud();
 	%this.onNextFrame(positionMessageHud);
@@ -159,6 +167,9 @@ function PlayGui::onWake(%this) {
 	ClientMode::callback("onShowPlayGui", "");
 }
 
+/**
+ * @param {PlayGui} %this
+ */
 function PlayGui::onSleep(%this) {
 	%this.stopFPSCounter();
 	%this.stopCountdown();
@@ -190,6 +201,8 @@ function PlayGui::onSleep(%this) {
 	$pref::LevelTime[strreplace($Client::MissionFile, "lbmission", "mission")] += %levelTime;
 
 	// pop the keymaps
+	if (isObject(PlaytestMap))
+		PlaytestMap.pop();
 	MoveMap.pop();
 	JoystickMap.pop();
 	demoMap.pop();
@@ -198,6 +211,9 @@ function PlayGui::onSleep(%this) {
 		showControllerUI();
 }
 
+/**
+ * @param {PlayGui} %this
+ */
 function PlayGui::updateRecordingIndicator(%this) {
 	if ($pref::recordingIndicator && $Game::Record && !mp() && !$playingDemo) {
 		PG_RecordingIndicator.setVisible(true);
@@ -212,11 +228,17 @@ function PlayGui::updateRecordingIndicator(%this) {
 // the text on frame advance since it's just wasting CPU and could possibly be contributing
 // to the crashing going on
 
+/**
+ * @param {PlayGui} %this
+ */
 function PlayGui::stopFPSCounter(%this) {
 	cancel(%this.fpsCounterSched);
 }
 
 // Just more of a shorthand
+/**
+ * @param {PlayGui} %this
+ */
 function PlayGui::doFPSCounter(%this) {
 	%pingnum = "high";
 	if (ServerConnection.getPing() >= 100)
@@ -251,6 +273,9 @@ function PlayGui::doFPSCounter(%this) {
 
 //-----------------------------------------------------------------------------
 
+/**
+ * @param {PlayGui} %this
+ */
 function PlayGui::setMessage(%this,%bitmap,%timer) {
 	// Set the center message bitmap
 	%dir = $userMods @ "/client/ui/game/state/";
@@ -268,6 +293,9 @@ function PlayGui::setMessage(%this,%bitmap,%timer) {
 
 //-----------------------------------------------------------------------------
 
+/**
+ * @param {PlayGui} %this
+ */
 function PlayGui::setPowerUp(%this,%shapeFile,%skinName) {
 	// Update the power up hud control
 	if (%shapeFile $= "")
@@ -276,6 +304,9 @@ function PlayGui::setPowerUp(%this,%shapeFile,%skinName) {
 		HUD_ShowPowerUp.setModel(%shapeFile, %skinName);
 }
 
+/**
+ * @param {PlayGui} %this
+ */
 function PlayGui::lockPowerup(%this, %locked) {
 	if (%locked)
 		HUD_PowerupBackground.setBitmap($userMods @ "/client/ui/game/powerup_locked.png");
@@ -299,12 +330,18 @@ function quotaCompleteParty() { // code half taken from \platinum\client\ui\Main
 	$quotacompleteparty = schedule(10, 0, quotaCompleteParty);
 }
 
+/**
+ * @param {PlayGui} %this
+ */
 function PlayGui::setMaxGems(%this,%count) {
 	%prevMax = %this.maxGems;
 	%this.maxGems = %count;
 	%this.updateGems(%prevMax == %this.maxGems);
 }
 
+/**
+ * @param {PlayGui} %this
+ */
 function PlayGui::setGemCount(%this,%count,%green) {
 	%this.gemCount = %count;
 	%this.gemGreen = %green;
@@ -312,6 +349,9 @@ function PlayGui::setGemCount(%this,%count,%green) {
 }
 
 
+/**
+ * @param {PlayGui} %this
+ */
 function PlayGui::updateGems(%this, %updateMax) {
 	%count = %this.gemCount;
 	%max = %this.maxGems;
@@ -359,10 +399,10 @@ function PlayGui::updateGems(%this, %updateMax) {
 
 	if ($PlayGuiTT) {
 		// PQ gets its own TT
-		if ($currentGame $= "PlatinumQuest") {
+		if (MissionInfo.game $= "PlatinumQuest") {
 			%skins = "base";
 			%dts = $usermods @ "/data/shapes_pq/gameplay/powerups/timetravel.dts";
-		} else if ($currentGame $= "Ultra") {
+		} else if (MissionInfo.game $= "Ultra") {
 			%skins = "base";
 			%dts = $usermods @ "/data/shapes_mbu/items/timetravel.dts";
 		} else if (Sky.materialList $= "platinum/data/skies/sky_day.dml") {
@@ -422,7 +462,7 @@ function PlayGui::updateGems(%this, %updateMax) {
 	%this.GemsFoundTenTracked = %ten;
 	%this.GemsFoundOneTracked = %one;
 
-	if (%hun != 0 || $pref::GemCounterAlwaysThreeDigits) { // Move the slash and everything over.
+	if (%hun != 0 || %ten != 0 || $pref::GemCounterAlwaysThreeDigits) { // Move the slash and everything over.
 		GemsFoundHundred.setPosition("30 0");
 		GemsFoundTen.setPosition("54 0");
 		GemsFoundOne.setPosition("78 0"); // 78 + 23 = 101
@@ -442,7 +482,7 @@ function PlayGui::updateGems(%this, %updateMax) {
 
 	// Since the counter always displays 3 digits, there's no need for this to be active when that setting is also active. ~ Connie
 	if (!$pref::GemCounterAlwaysThreeDigits) {
-		GemsQuota.setPosition((%max < 10? "157" : (%max < 100? "181" : "205")) + (%hun == 0? -24 : 0) SPC "28");
+		GemsQuota.setPosition((%max < 10? "157" : (%max < 100? "181" : "205")) + (%hun == 0 && %ten == 0? -24 : 0) SPC "28");
 		// quota is 37 away by default, 120+37=157 144+37=181, -24 if current gems are 2 digit instead of 3 digit
 	}
 
@@ -497,11 +537,18 @@ function PlayGui::updateGems(%this, %updateMax) {
 //-----------------------------------------------------------------------------
 // Bars
 
+/**
+ * @param {PlayGui} %this
+
+ */
 function PlayGui::setBlastValue(%this, %value) {
 	%this.blastValue = %value;
 	%this.updateBlastBar();
 }
 
+/**
+ * @param {PlayGui} %this
+ */
 function PlayGui::updateBlastBar(%this) {
 	//Empty: 5 5 0   17
 	//Full:  5 5 110 17
@@ -532,6 +579,9 @@ function PlayGui::updateBlastBar(%this) {
 	PG_BlastBar.setVisible(!$SpectateMode && shouldEnableBlast());
 }
 
+/**
+ * @param {PlayGui} %this
+ */
 function PlayGui::updateBubbleBar(%this) {
 	if ($Game::BubbleInfinite) {
 		PG_BubbleContainer.setVisible(true);
@@ -554,6 +604,9 @@ function PlayGui::updateBubbleBar(%this) {
 }
 
 
+/**
+ * @param {PlayGui} %this
+ */
 function PlayGui::updateFireballBar(%this) {
 	if ($Client::FireballActive) {
 		PG_FireballContainer.setVisible(true);
@@ -608,6 +661,9 @@ function specialBarFor(%id) {
 	return expandFilename("~/client/ui/game/specials/gray");
 }
 
+/**
+ * @param {PlayGui} %this
+ */
 function PlayGui::updateBarPositions(%this) {
 	if (!isObject(ServerConnection) || !isObject(ServerConnection.getControlObject()) || !isObject($MP::MyMarble))
 		return;
@@ -636,8 +692,8 @@ function PlayGui::updateBarPositions(%this) {
 	%rpix = getPixelSpace(getGuiSpace(%trans, %rpos, getCameraFov()));
 
 	//Offset a bit so we don't cover the marble and so we line up
-	%x = getWord(%rpix, 0) + 20;
-	%y = getWord(%mpix, 1) - 38;
+	%x = mFloor(getWord(%rpix, 0)) + 20;
+	%y = mFloor(getWord(%mpix, 1)) - 38;
 
 	if (%fireball && %bubble) {
 		//Because I know SOMEONE will try this
@@ -699,6 +755,9 @@ function PlayGui::updateBarPositions(%this) {
 function clientCmdPushTimer(%whichpowerup, %timer, %duration) {
 	PlayGui.pushPowerupTimer(%whichpowerup, %timer, %duration);
 }
+/**
+ * @param {PlayGui} %this
+ */
 function PlayGui::clearPowerupTimers(%this) {
 	for (%i = 0; %i < %this.powerupTimersLength; %i ++) { // Cancel all the schedules.
 		cancel(%this.powerupTimersSchedules[%i]);
@@ -706,6 +765,9 @@ function PlayGui::clearPowerupTimers(%this) {
 	%this.powerupTimersLength = 0;
 	%this.powerupTimersTrueLength = 0;
 }
+/**
+ * @param {PlayGui} %this
+ */
 function PlayGui::pushPowerupTimer(%this, %whichpowerup, %time, %duration) {
 	if (!$pref::powerupTimers)
 		return;
@@ -743,6 +805,9 @@ function PlayGui::pushPowerupTimer(%this, %whichpowerup, %time, %duration) {
 	%this.powerupTimersSchedules[%curIndex] = %this.schedule(%duration, popPowerupTimer, %curIndex);
 }
 
+/**
+ * @param {PlayGui} %this
+ */
 function PlayGui::popPowerupTimer(%this, %index) { // The powerup ID does not matter in this case.
 	%this.powerupTimersId[%index] = -1;
 	%this.powerupTimersTrueLength --;
@@ -762,11 +827,17 @@ function PlayGui::popPowerupTimer(%this, %index) { // The powerup ID does not ma
 //-----------------------------------------------------------------------------
 // Elapsed Timer Display
 
+/**
+ * @param {PlayGui} %this
+ */
 function PlayGui::setTime(%this,%dt) {
 	%this.currentTime = %dt;
 	%this.updateControls();
 }
 
+/**
+ * @param {PlayGui} %this
+ */
 function PlayGui::resetTimer(%this,%dt) {
 	$PlayTimerColor = $TimeColor["stopped"];
 	$PlayTimerFailedText = false;
@@ -792,12 +863,18 @@ function PlayGui::resetTimer(%this,%dt) {
 	%this.stopTimer();
 }
 
+/**
+ * @param {PlayGui} %this
+ */
 function PlayGui::adjustTimer(%this,%dt) {
 	%this.totalTime = add64_int(%this.totalTime, %dt);
 	%this.currentTime = add64_int(%this.currentTime, %dt);
 	%this.updateControls();
 }
 
+/**
+ * @param {PlayGui} %this
+ */
 function PlayGui::setBonusTime(%this, %time) {
 	%this.bonusTime = %time;
 	if (alxIsPlaying($BonusSfx) && !%time)
@@ -806,12 +883,18 @@ function PlayGui::setBonusTime(%this, %time) {
 		$BonusSfx = alxPlay(TimeTravelLoopSfx);
 }
 
+/**
+ * @param {PlayGui} %this
+ */
 function PlayGui::addBonusTime(%this, %dt) {
 	%this.bonusTime = add64_int(%this.bonusTime, %dt);
 	if ($pref::timeTravelSounds && $BonusSfx $= "" && !alxIsPlaying($PlayTimerAlarmHandle))
 		$BonusSfx = alxPlay(TimeTravelLoopSfx);
 }
 
+/**
+ * @param {PlayGui} %this
+ */
 function PlayGui::refreshRed(%this) {
 	if ($PlayTimerActive && $InPlayGUI) {
 		if (%this.bonusTime || $Editor::Opened || %this.stopped) {
@@ -869,6 +952,9 @@ function PlayGui::refreshRed(%this) {
 	}
 }
 
+/**
+ * @param {PlayGui} %this
+ */
 function PlayGui::startTimer(%this) {
 	$PlayTimerActive = true;
 	if (MissionInfo.alarmStartTime)
@@ -887,6 +973,8 @@ $pitchMin = -0.95;
 package frameAdvance {
 	function onFrameAdvance(%timeDelta) {
 		Parent::onFrameAdvance(%timeDelta);
+
+		$Time::timeDelta = %timeDelta;
 
 		// adjust yaw
 		$cameraYaw += $mvYawLeftSpeed;
@@ -923,7 +1011,7 @@ package frameAdvance {
 		// 	$MP::MyMarble._mouseFire();
 		// }
 
-		playbackStep();
+		playbackStep(%timeDelta);
 
 		if (RootGui.getContent().getName() $= "PlayGui")
 			PlayGui.updateMessageHud();
@@ -1012,6 +1100,9 @@ activatePackage(frameAdvance);
 
 // -----------------------------------------------------
 
+/**
+ * @param {PlayGui} %this
+ */
 function PlayGui::stopTimer(%this) {
 	$PlayTimerColor = $TimeColor["stopped"];
 	if (alxIsPlaying($PlayTimerAlarmHandle))
@@ -1025,6 +1116,9 @@ function PlayGui::stopTimer(%this) {
 	}
 }
 
+/**
+ * @param {PlayGui} %this
+ */
 function PlayGui::setTimeStopped(%this, %stopped) {
 	%this.stopped = %stopped;
 
@@ -1038,6 +1132,9 @@ function PlayGui::setTimeStopped(%this, %stopped) {
 	%this.refreshRed();
 }
 
+/**
+ * @param {PlayGui} %this
+ */
 function PlayGui::updateTimer(%this, %timeInc) {
 	if (%this.stopped) {
 		// HACK: If inside Time Stop trigger, keep time stopped by adding bonus time
@@ -1087,6 +1184,9 @@ function clientCmdUpdateTimeTravelCountdown() {
 	PlayGui.updateTimeTravelCountdown();
 }
 
+/**
+ * @param {PlayGui} %this
+ */
 function PlayGui::updateTimeTravelCountdown(%this) {
 	if (!$pref::timeTravelTimer || %this.bonusTime == 0) {
 		PGCountdownTT.setVisible(false);
@@ -1184,6 +1284,9 @@ function PlayGui::updateTimeTravelCountdown(%this) {
 	PGCountdownTT.setVisible(%this.bonusTime);
 }
 
+/**
+ * @param {PlayGui} %this
+ */
 function PlayGui::updateCountdownLeft(%this, %delta) {
 	PGCountdownLeft.setVisible(%this.runningCountdownLeft && %this.countdownLeftTime > 0);
 	if (!%this.runningCountdownLeft) {
@@ -1236,6 +1339,9 @@ function PlayGui::updateCountdownLeft(%this, %delta) {
 	PGCountdownLeftSecondDigit.setVisible(%secondsLeft >= 10);
 }
 
+/**
+ * @param {PlayGui} %this
+ */
 function PlayGui::updateControls(%this) {
 	%this.refreshRed();
 
@@ -1270,6 +1376,7 @@ function PlayGui::updateControls(%this) {
 		Sec_Thousandth_Th.setTimeNumber(%thousandth);
 		PG_NegSign_Th.setVisible(%drawNeg);
 
+		PG_NegSign_Th.setTimeNumber("dash");
 		MinSec_Colon_Th.setTimeNumber("colon");
 		MinSec_Point_Th.setTimeNumber("point");
 	} else {
@@ -1282,6 +1389,7 @@ function PlayGui::updateControls(%this) {
 		Sec_Hundredth.setTimeNumber(%hundredthOne);
 		PG_NegSign.setVisible(%drawNeg);
 
+		PG_NegSign.setTimeNumber("dash");
 		MinSec_Colon.setTimeNumber("colon");
 		MinSec_Point.setTimeNumber("point");
 	}
@@ -1306,13 +1414,22 @@ $numberPaths["colon"] = $userMods @ "/client/ui/game/numbers/colon.png";
 $numberPaths["dash"] = $userMods @ "/client/ui/game/numbers/dash.png";
 $numberPaths["slash"] = $userMods @ "/client/ui/game/numbers/slash.png";
 
+/**
+ * @param {GuiBitmapCtrl} %this
+ */
 function GuiBitmapCtrl::setNumber(%this,%number) {
 	%this.setBitmap($numberPaths[%number]);
 }
+/**
+ * @param {GuiBitmapCtrl} %this
+ */
 function GuiBitmapCtrl::setTimeNumber(%this,%number) {
 	%this.setBitmap($numberPaths[%number]);
 	%this.bitmapColor = $PlayTimerColor;
 }
+/**
+ * @param {GuiBitmapCtrl} %this
+ */
 function GuiBitmapCtrl::setNumberColor(%this,%number,%color) {
 	%this.setBitmap($numberPaths[%number]);
 	%this.bitmapColor = %color;
@@ -1330,10 +1447,15 @@ function refreshCenterTextCtrl() {
 
 //-----------------------------------------------------------------------------
 
+/**
+ * @param {PlayGui} %this
+ */
 function PlayGui::displayGemMessage(%this, %amount, %color) {
 	if ($pref::ScreenshotMode == 2)
 		return;
 	%startCenter = VectorMult(%this.getExtent(), "0.5 0.5");
+	// floor both coords
+	%startCenter = mFloor(getWord(%startCenter, 0)) SPC mFloor(getWord(%startCenter, 1));
 	%startPos = VectorSub(%startCenter, "200 50");
 	%this.add(%obj = new GuiMLTextCtrl() {
 		profile = "GemCollectionMessageProfile";
@@ -1358,6 +1480,9 @@ function PlayGui::displayGemMessage(%this, %amount, %color) {
 	%obj.schedule(700, "delete");
 }
 
+/**
+ * @param {PlayGui} %this
+ */
 function PlayGui::updateGemMessage(%this, %obj, %num) {
 	if (%num >= 60 || !isObject(%obj))
 		return;
@@ -1371,6 +1496,9 @@ function PlayGui::updateGemMessage(%this, %obj, %num) {
 
 //-----------------------------------------------------------------------------
 
+/**
+ * @param {PlayGui} %this
+ */
 function PlayGui::updateLaps(%this) {
 	%completeOne = (%this.lapsComplete % 10);
 	%totalOne = (%this.lapsTotal % 10);
@@ -1384,11 +1512,17 @@ function PlayGui::updateLaps(%this) {
 	PGLapsLabel.setBitmap("platinum/client/ui/game/laps/laps_label");
 }
 
+/**
+ * @param {PlayGui} %this
+ */
 function PlayGui::setLapsComplete(%this, %complete) {
 	%this.lapsComplete = %Complete;
 	%this.updateLaps();
 }
 
+/**
+ * @param {PlayGui} %this
+ */
 function PlayGui::setLapsTotal(%this, %total) {
 	%this.lapsTotal = %total;
 	%this.updateLaps();
@@ -1396,12 +1530,30 @@ function PlayGui::setLapsTotal(%this, %total) {
 
 //-----------------------------------------------------------------------------
 
-function PlayGui::showEggTime(%this, %time) {
-	%pq = ($CurrentGame $= "PlatinumQuest" || ($CurrentGame $= "Custom" && $MissionType $= "PlatinumQuest") || MissionInfo.game $= "PlatinumQuest");
+/**
+ * @param {PlayGui} %this
 
-	PG_EggIcon.setBitmap("platinum/client/ui/play/egg" @ (%pq ? "_pq_big" : "_mbp_big"));
+ */
+function PlayGui::showEggTime(%this, %time) {
+	switch$ ($CurrentGame) {
+	case "Gold":
+		%eggIcon   = "egg_mbg";
+	case "Ultra":
+		%eggIcon   = "egg_mbu";
+	case "PlatinumQuest":
+		%eggIcon   = "egg_pq";
+	case "Frightfest":
+		%eggIcon   = "spooky/candy";
+	case "Winterfest":
+		%eggIcon   = "snowball/egg_snowglobe";
+	default:
+		%eggIcon   = "egg_mbp";
+	}
+	%textColor = getEggColor();
+
+	PG_EggIcon.setBitmap("platinum/client/ui/play/frames/" @ %eggIcon @ "_big.png");
 	PG_EggTimeBox.setVisible(true);
-	PG_EggTimeDisplay.setText("<color:" @ (%pq ? "cccc99" : "4580ff") @ "><shadow:1:1><shadowcolor:0000007f><bold:28>" @ formatTime(%time));
+	PG_EggTimeDisplay.setText("<color:" @ %textColor @ "><shadow:1:1><shadowcolor:0000007f><bold:28>" @ formatTime(%time));
 
 	%this.showingEggTime = true;
 	%this.updateEggTime();
@@ -1412,11 +1564,17 @@ function PlayGui::showEggTime(%this, %time) {
 	%this.hideEggSch = %this.schedule(5000, hideEggTime);
 }
 
+/**
+ * @param {PlayGui} %this
+ */
 function PlayGui::updateEggTime(%this) {
 	%down = ($Game::isMode["laps"] || %this.runningCountdown);
 	PG_EggTimeBox.setPosition(getWord(PG_EggTimeBox.position, 0) SPC (%down ? 100 : 60));
 }
 
+/**
+ * @param {PlayGui} %this
+ */
 function PlayGui::hideEggTime(%this) {
 	%this.showingEggTime = false;
 	cancel(%this.hideEggSch);
@@ -1425,6 +1583,9 @@ function PlayGui::hideEggTime(%this) {
 
 //-----------------------------------------------------------------------------
 
+/**
+ * @param {PlayGui} %this
+ */
 function PlayGui::startCountdown(%this, %time, %image) {
 	PGCountdownImage.setBitmap("platinum/client/ui/game/countdown/" @ %image);
 	PGCountdownThImage.setBitmap("platinum/client/ui/game/countdown/" @ %image);
@@ -1436,6 +1597,9 @@ function PlayGui::startCountdown(%this, %time, %image) {
 	}
 }
 
+/**
+ * @param {PlayGui} %this
+ */
 function PlayGui::stopCountdown(%this) {
 	%this.runningCountdown = false;
 	%this.runningCountdownLeft = false;
@@ -1445,6 +1609,9 @@ function PlayGui::stopCountdown(%this) {
 	}
 }
 
+/**
+ * @param {PlayGui} %this
+ */
 function PlayGui::updateCountdown(%this, %delta) {
 	%this.countdownTime = %this.countdownTime - %delta;
 
@@ -1500,12 +1667,222 @@ function PlayGui::updateCountdown(%this, %delta) {
 	}
 }
 
+/**
+ * @param {PlayGui} %this
+ */
 function PlayGui::startCountdownLeft(%this, %time, %image) {
 	PGCountdownLeftImage.setBitmap("platinum/client/ui/game/countdown/" @ %image);
 	%this.countdownLeftTime = %time;
 	%this.runningCountdownLeft = true;
 }
 
+/**
+ * @param {PlayGui} %this
+ */
 function PlayGui::updateRtaSpeedrunTimer(%this, %text) {
 	PG_RtaSpeedrunTimer.setText("<condensed:48><color:FFFFFF><shadow:2:2><shadowcolor:777777>" @ %text);
+}
+
+function PlayGui::getHudAnchorName(%anchor) {
+	switch (%anchor) {
+	case 0: return "Top Left";
+	case 1: return "Top Center";
+	case 2: return "Top Right";
+	case 3: return "Middle Left";
+	case 4: return "Center";
+	case 5: return "Middle Right";
+	case 6: return "Bottom Left";
+	case 7: return "Bottom Center";
+	case 8: return "Bottom Right";
+	default: return "Center";
+	}
+}
+
+function HudLayout::getPref(%element, %field, %default) {
+	%value = $pref::HudLayout[%element, %field];
+	if (%value $= "")
+		return %default;
+	return %value;
+}
+
+function HudLayout::setPref(%element, %field, %value) {
+	$pref::HudLayout[%element, %field] = %value;
+}
+
+function HudLayout::getPresetValue(%preset, %element, %field, %default) {
+	%value = $HudLayout[%preset, %element, %field];
+	if (%value $= "")
+		return %default;
+	return %value;
+}
+
+// Resolves a layout value for the active mode: Custom (2) reads saved prefs,
+// other modes read the matching named preset.
+function HudLayout::getModeValue(%mode, %element, %field, %default) {
+	if (%mode == 2)
+		return HudLayout::getPref(%element, %field, %default);
+	return HudLayout::getPresetValue($HudLayout::ModeName[%mode], %element, %field, %default);
+}
+
+// Returns the screen extent used as the reference for offset scaling.
+function HudLayout::getReferenceExtent() {
+	if (isObject(PlayGui))
+		return PlayGui.getExtent();
+	return Canvas.getExtent();
+}
+
+// Returns the max pixel distance for a +/-100 slider step for the given anchor
+// and axis. Edge anchors use the full extent; center anchors use half (since
+// the anchor point is in the middle of the screen on that axis).
+function HudLayout::getOffsetScale(%anchor, %axis, %extent) {
+	%col = %anchor % 3;
+	%row = mFloor(%anchor / 3);
+	%w = getWord(%extent, 0);
+	%h = getWord(%extent, 1);
+
+	if (%axis $= "X")
+		%scale = (%col == 1 ? mFloor(%w / 2) : %w);
+	else
+		%scale = (%row == 1 ? mFloor(%h / 2) : %h);
+
+	if (%scale < 1)
+		%scale = 1;
+	return %scale;
+}
+
+function PlayGui::resolveHudAnchorPoint(%anchor, %screenExtent) {
+	%w = getWord(%screenExtent, 0);
+	%h = getWord(%screenExtent, 1);
+	switch (%anchor) {
+	case 0: return "0 0";
+	case 1: return mFloor(%w / 2) SPC "0";
+	case 2: return %w SPC "0";
+	case 3: return "0" SPC mFloor(%h / 2);
+	case 4: return mFloor(%w / 2) SPC mFloor(%h / 2);
+	case 5: return %w SPC mFloor(%h / 2);
+	case 6: return "0" SPC %h;
+	case 7: return mFloor(%w / 2) SPC %h;
+	case 8: return %w SPC %h;
+	default: return mFloor(%w / 2) SPC mFloor(%h / 2);
+	}
+}
+
+function PlayGui::getHudAnchorOffsetForExtent(%anchor, %extent) {
+	%w = getWord(%extent, 0);
+	%h = getWord(%extent, 1);
+	%col = %anchor % 3;          // 0=left, 1=center, 2=right
+	%row = mFloor(%anchor / 3);  // 0=top, 1=middle, 2=bottom
+
+	if (%col == 0)
+		%ox = 0;
+	else if (%col == 1)
+		%ox = mFloor(%w / 2);
+	else
+		%ox = %w;
+
+	if (%row == 0)
+		%oy = 0;
+	else if (%row == 1)
+		%oy = mFloor(%h / 2);
+	else
+		%oy = %h;
+
+	return %ox SPC %oy;
+}
+
+// Positions a HUD control so the point on it matching the anchor (e.g. the
+// top-right corner for a top-right anchor) lands at the anchor plus its offset.
+// The control is clamped to stay fully within the screen bounds.
+/**
+ * @param {PlayGui} %this
+ * @param {GuiControl} %controlName
+ */
+function PlayGui::applyHudControl(%this, %controlName, %anchor, %offsetX, %offsetY) {
+	if (!isObject(%controlName))
+		return;
+
+	%extent = PlayGui.getExtent();
+	%screenW = getWord(%extent, 0);
+	%screenH = getWord(%extent, 1);
+	%anchorPos = PlayGui::resolveHudAnchorPoint(%anchor, %extent);
+	%ctrlExtent = %controlName.getExtent();
+	%ctrlW = getWord(%ctrlExtent, 0);
+	%ctrlH = getWord(%ctrlExtent, 1);
+	%align = PlayGui::getHudAnchorOffsetForExtent(%anchor, %ctrlExtent);
+	%x = getWord(%anchorPos, 0) + %offsetX - getWord(%align, 0);
+	%y = getWord(%anchorPos, 1) + %offsetY - getWord(%align, 1);
+
+	// Clamp so the entire control stays on screen.
+	if (%x < 0) %x = 0;
+	if (%y < 0) %y = 0;
+	if (%x > %screenW - %ctrlW) %x = %screenW - %ctrlW;
+	if (%y > %screenH - %ctrlH) %y = %screenH - %ctrlH;
+
+	// Set sizing so the control stays anchored correctly when the window resizes.
+	%col = %anchor % 3;
+	%row = mFloor(%anchor / 3);
+	if (%col == 0)      %controlName.horizSizing = "right";   // left edge
+	else if (%col == 1) %controlName.horizSizing = "center";  // center
+	else                %controlName.horizSizing = "left";    // right edge
+	if (%row == 0)      %controlName.vertSizing = "bottom";   // top edge
+	else if (%row == 1) %controlName.vertSizing = "center";   // center
+	else                %controlName.vertSizing = "top";      // bottom edge
+
+	%controlName.setPosition(%x SPC %y);
+}
+
+/**
+ * @param {PlayGui} %this
+ */
+function PlayGui::applyUISettings(%this) {
+	%mode = $pref::HudLayoutMode;
+	if (%mode $= "")
+		%mode = 0;
+	%sliderMax = ($HudLayout::SliderMaxOffset $= "" ? 100 : $HudLayout::SliderMaxOffset);
+	%screenExtent = HudLayout::getReferenceExtent();
+
+	for (%i = 0; %i < $HudLayout::ControlCount; %i++) {
+		%control = $HudLayout::ControlName[%i];
+		%key = $HudLayout::ControlKey[%i];
+		%anchor = HudLayout::getModeValue(%mode, %key, "Anchor", 4);
+		%offsetXNorm = mClamp(HudLayout::getModeValue(%mode, %key, "OffsetX", 0), -%sliderMax, %sliderMax);
+		%offsetYNorm = mClamp(HudLayout::getModeValue(%mode, %key, "OffsetY", 0), -%sliderMax, %sliderMax);
+		%offsetX = mFloor(%offsetXNorm * HudLayout::getOffsetScale(%anchor, "X", %screenExtent) / %sliderMax);
+		%offsetY = mFloor(%offsetYNorm * HudLayout::getOffsetScale(%anchor, "Y", %screenExtent) / %sliderMax);
+		%this.applyHudControl(%control, %anchor, %offsetX, %offsetY);
+	}
+
+	// The timer background bitmap has rounded bottom edges designed to sit at
+	// the top of the screen. Show it when the timer is clamped to the top edge
+	// (regardless of offset), or rotated 180 when clamped to the bottom edge.
+	%timerAnchor = HudLayout::getModeValue(%mode, "Timer", "Anchor", 4);
+	%timerOffsetYNorm = mClamp(HudLayout::getModeValue(%mode, "Timer", "OffsetY", 0), -%sliderMax, %sliderMax);
+	%timerOffsetY = mFloor(%timerOffsetYNorm * HudLayout::getOffsetScale(%timerAnchor, "Y", %screenExtent) / %sliderMax);
+	%screenH = getWord(%screenExtent, 1);
+
+	// Compute the clamped Y position the same way applyHudControl does.
+	%timerCtrl = $pref::Thousandths ? "PG_TimerThousands" : "PG_Timer";
+	%timerH = 0;
+	if (isObject(%timerCtrl))
+		%timerH = getWord(%timerCtrl.getExtent(), 1);
+	%timerY = getWord(PlayGui::resolveHudAnchorPoint(%timerAnchor, %screenExtent), 1) + %timerOffsetY;
+	// Apply the same alignment offset applyHudControl uses.
+	%timerRow = mFloor(%timerAnchor / 3);
+	if (%timerRow == 0)      %timerY -= 0;
+	else if (%timerRow == 1) %timerY -= mFloor(%timerH / 2);
+	else                     %timerY -= %timerH;
+	// Clamp
+	if (%timerY < 0) %timerY = 0;
+	if (%timerY > %screenH - %timerH) %timerY = %screenH - %timerH;
+
+	%atTop = (%timerY == 0);
+	%atBottom = (%timerY >= %screenH - %timerH);
+	if (isObject(transparency)) {
+		transparency.setVisible(%atTop || %atBottom);
+		transparency.bitmapRotation = (%atBottom ? "180" : "0");
+	}
+	if (isObject(transparency_Th)) {
+		transparency_Th.setVisible(%atTop || %atBottom);
+		transparency_Th.bitmapRotation = (%atBottom ? "180" : "0");
+	}
 }

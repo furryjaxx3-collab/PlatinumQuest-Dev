@@ -251,15 +251,46 @@ new GuiControl(LBLoginGui) {
 				allowColorChars = "0";
 				maxChars = "-1";
 			};
+			new GuiBitmapCtrl(LBLogin_SpookyLights) {
+				profile = "GuiDefaultProfile";
+				horizSizing = "left";
+				vertSizing = "top";
+				position = "10 11";
+				extent = "484 30";
+				minExtent = "8 8";
+				visible = "0";
+				helpTag = "0";
+				bitmap = "./events/frightfest/lights";
+				wrap = "0";
+			};
+			new GuiBitmapCtrl(LBLogin_SpookyGhost) {
+				profile = "GuiDefaultProfile";
+				horizSizing = "left";
+				vertSizing = "top";
+				position = "160 178";
+				extent = "34 40";
+				minExtent = "8 8";
+				visible = "0";
+				helpTag = "0";
+				bitmap = "./events/frightfest/ghost_groovy";
+				wrap = "0";
+			};
 		};
 	};
 };
 //--- OBJECT WRITE END ---
 
+/**
+ * @param {LBLoginGui} %this
+ */
 function LBLoginGui::onWake(%this) {
 	if ($Game::Offline) {
 		closeLeaderboards();
 		return;
+	}
+	$Game::Record = false;
+	if ($Record::Recording) {
+		recordFinish();
 	}
 
 	$LB::Guest = false; // we aren't a guest if we are a user!
@@ -276,11 +307,24 @@ function LBLoginGui::onWake(%this) {
 	%this.enableLogin();
 
 	MainMenuGui.checkScriptError();
+
+	%this.checkHolidayDecor();
+}
+
+function LBLoginGui::checkHolidayDecor() {
+	%frightfest = ($GlobalHoliday $= "Frightfest");
+	%winterfest = ($GlobalHoliday $= "Winterfest");
+
+	LBLogin_SpookyLights.setVisible(%frightfest);
+	LBLogin_SpookyGhost.setVisible(%frightfest);
 }
 
 // this enables/disables the login button,
 //       we make sure that both the username and password fields
 //       are not empty
+/**
+ * @param {LBLoginGui} %this
+ */
 function LBLoginGui::enableLogin(%this) {
 	%username = LBLoginUsername.getValue();
 	%password = LBLoginPassword.getValue();
@@ -319,6 +363,9 @@ function LBLoginGui::enableLogin(%this) {
 }
 
 // remember username code here
+/**
+ * @param {LBLoginGui} %this
+ */
 function LBLoginGui::rememberUsername(%this) {
 	LBLoginPassword.makeFirstResponder(false);
 
@@ -343,6 +390,9 @@ function LBLoginGui::rememberUsername(%this) {
 }
 
 // login button
+/**
+ * @param {LBLoginGui} %this
+ */
 function LBLoginGui::login(%this, %auto) {
 	if (!%auto && (!%this.online || %this.checking))
 		return;
@@ -375,6 +425,9 @@ function LBLoginGui::login(%this, %auto) {
 	setTimeScale(1.0);
 }
 
+/**
+ * @param {LBLoginGui} %this
+ */
 function LBLoginGui::onLoginStatus(%this, %info) {
 	if (!%info.success) {
 		switch$ (%info.reason) {
@@ -434,6 +487,9 @@ function LBLoginGui::onLoginStatus(%this, %info) {
 	}
 }
 
+/**
+ * @param {LBLoginGui} %this
+ */
 function LBLoginGui::guestLogin(%this) {
 	LBguestConnect();
 	LBMessage("Connecting...", "LBdisconnect();");
@@ -448,6 +504,9 @@ function leaveLeaderboards() {
 
 //-----------------------------------------------------------------------------
 
+/**
+ * @param {LBLoginGui} %this
+ */
 function LBLoginGui::checkServer(%this) {
 	if (%this.checking)
 		%this.error = "Still trying...";
@@ -460,6 +519,9 @@ function LBLoginGui::checkServer(%this) {
 	$LB::CheckSch = %this.schedule(10000, "checkServer");
 }
 
+/**
+ * @param {LBLoginGui} %this
+ */
 function LBLoginGui::onServerStatus(%this, %parsed) {
 	cancel($LB::CheckSch);
 

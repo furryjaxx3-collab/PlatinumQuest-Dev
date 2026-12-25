@@ -41,6 +41,9 @@ function isGuest(%user) {
 	return (strStr(%user, "Guest_") != -1);
 }
 
+/**
+ * @param {GameConnection} %this
+ */
 function GameConnection::isGuest(%this) {
 	return isGuest(%this.getUsername());
 }
@@ -379,6 +382,9 @@ function safeExecPrefs(%file) {
 	}
 }
 
+/**
+ * @param {SimObject} %obj
+ */
 function dumpObject(%obj, %format) {
 	if (%obj $= "RootGroup") //just no.
 		return "";
@@ -450,6 +456,7 @@ function LBResolveName(%name, %notitle) {
 // <color:FFCC33> - Whisper
 // <color:CC9900> - Notification
 // <color:669900> - welcome message
+// <color:b86609> - Welcome message (Frightfest)
 
 //-----------------------------------------------------------------------------
 // New colors system allows for having the same text be different colors
@@ -579,12 +586,12 @@ LBRegisterChatColor("mod",          "0000CC", "0000CC", "000099");
 LBRegisterChatColor("admin",        "CC0000", "CC0000", "990000");
 LBRegisterChatColor("whisperfrom",  "999999", "999999", "CCCCCC");
 LBRegisterChatColor("whispermsg",   "804300", "804300", "FFCC33");
-LBRegisterChatColor("notification", "CC9900", "CC9900", "FFEE99");
-LBRegisterChatColor("welcome",      "669900", "669900", "99FF99");
-LBRegisterChatColor("help",         "669900", "669900", "99FF99");
+LBRegisterChatColor("notification", "B86609", "B86609", "FFEE99");
+LBRegisterChatColor("welcome",      "B86609", "B86609", "99FF99");
+LBRegisterChatColor("help",         "B86609", "B86609", "99FF99");
 LBRegisterChatColor("lagout",       "FF0000", "FF0000", "FF6666");
 LBRegisterChatColor("usage",        "999999", "999999", "CCCCCC");
-LBRegisterChatColor("server",       "0000FF", "0000FF", "000099");
+LBRegisterChatColor("server",       "5d00ff", "5d00ff", "000099");
 LBRegisterChatColor("me",           "8000FF", "8000FF", "8000FF");
 LBRegisterChatColor("visible",      "009900", "009900", "66FF66");
 LBRegisterChatColor("invisible",    "999999", "999999", "CCCCCC");
@@ -674,4 +681,117 @@ function initBadWords() {
 
 	// ;)
 	//BadWords.addEntry("joj");
+}
+
+function formatTime(%time, %tab) {
+	%isNeg = (%tab ? "\t" : "");
+	if (%time < 0) {
+		%time = -%time;
+		%isNeg = (%tab ? "\t-" : "-");
+	}
+	%hundredth = div64_int(mod64_int(%time, 1000), 10);
+	%totalSeconds = div64_int(%time, 1000);
+	%seconds = %totalSeconds % 60;
+	%minutes = (%totalSeconds - %seconds) / 60;
+
+	%secondsOne   = %seconds % 10;
+	%secondsTen   = (%seconds - %secondsOne) / 10;
+	%minutesOne   = %minutes % 10;
+	%minutesTen   = (%minutes - %minutesOne) / 10;
+	%hundredthOne = %hundredth % 10;
+	%hundredthTen = (%hundredth - %hundredthOne) / 10;
+
+	if ($pref::Thousandths) {
+		return %isNeg @ %minutesTen @ %minutesOne @ ":" @
+		       %secondsTen @ %secondsOne @ "." @
+		       %hundredthTen @ %hundredthOne @(%time % 10);
+	} else {
+		return %isNeg @ %minutesTen @ %minutesOne @ ":" @
+		       %secondsTen @ %secondsOne @ "." @
+		       %hundredthTen @ %hundredthOne;
+	}
+}
+
+function formatTimeSeconds(%time, %tab) {
+	%isNeg = (%tab ? "\t" : "");
+	if (%time < 0) {
+		%time = -%time;
+		%isNeg = (%tab ? "\t-" : "-");
+	}
+	%totalSeconds = div64_int(%time, 1000);
+	%seconds = %totalSeconds % 60;
+	%minutes = (%totalSeconds - %seconds) / 60;
+
+	%secondsOne   = %seconds % 10;
+	%secondsTen   = (%seconds - %secondsOne) / 10;
+	%minutesOne   = %minutes % 10;
+	%minutesTen   = (%minutes - %minutesOne) / 10;
+
+	return %isNeg @ %minutesTen @ %minutesOne @ ":" @
+	       %secondsTen @ %secondsOne;
+}
+
+function formatTimeHours(%time) {
+	%hours = div64_int(%time, 3600);
+
+	%minutes = div64_int(%time, 60) - (%hours * 60);
+	%seconds = %time % 60;
+
+	%secondsOne   = %seconds % 10;
+	%secondsTen   = div64_int(%seconds, 10);
+	%minutesOne   = %minutes % 10;
+	%minutesTen   = div64_int(%minutes, 10);
+	%hoursOne	  = %hours % 10;
+	%hoursTen     = div64_int(%hours, 10);
+
+	return %hoursTen @ %hoursOne @ ":" @
+	       %minutesTen @ %minutesOne @ ":" @
+	       %secondsTen @ %secondsOne;
+}
+
+function formatTimeHoursMs(%time) {
+	%hours = div64_int(%time, 3600000);
+	%minutes = div64_int(mod64_int(%time, 3600000), 60000);
+	%seconds = div64_int(mod64_int(%time, 60000), 1000);
+	%thousandths = mod64_int(%time, 1000);
+
+	%secondsOne   = %seconds % 10;
+	%secondsTen   = mFloor(%seconds / 10);
+	%minutesOne   = %minutes % 10;
+	%minutesTen   = mFloor(%minutes / 10);
+	%hoursOne	  = %hours % 10;
+	%hoursTen     = mFloor(%hours / 10);
+	%thousandthsOne = %thousandths % 10;
+	%thousandthsTen = mFloor((%thousandths % 100) / 10);
+	%thousandthsHun = mFloor(%thousandths / 100);
+
+	%result = (%hours > 0 ? (%hoursTen > 0 ? %hoursTen : "") @ %hoursOne @ ":" : "") @
+	          %minutesTen @ %minutesOne @ ":" @
+	          %secondsTen @ %secondsOne @ "." @
+	          %thousandthsHun @ %thousandthsTen;
+	if ($pref::Thousandths)
+		%result = %result @ %thousandthsOne;
+
+	return %result;
+}
+
+function formatTimeDays(%time) {
+	%days = $pref::TotalTimerDaysAdd;
+	%hours = mFloor(%time / 3600);
+	%minutes = mFloor(%time / 60) - (%hours * 60);
+	%seconds = %time - (%minutes * 60) - (%hours * 3600);
+
+	%secondsOne   = %seconds % 10;
+	%secondsTen   = mFloor(%seconds / 10);
+	%minutesOne   = %minutes % 10;
+	%minutesTen   = mFloor(%minutes / 10);
+	%hoursOne	  = %hours % 10;
+	%hoursTen     = mFloor(%hours / 10);
+	%daysOne	  = %days % 10;
+	%daysTen      = mFloor(%days / 10);
+
+	return %daysTen @ %daysOne @ ":" @
+	       %hoursTen @ %hoursOne @ ":" @
+	       %minutesTen @ %minutesOne @ ":" @
+	       %secondsTen @ %secondsOne;
 }

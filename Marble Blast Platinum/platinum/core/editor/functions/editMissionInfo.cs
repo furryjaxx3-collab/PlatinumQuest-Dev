@@ -122,10 +122,10 @@ function emibutton(%revert) {
 		if (%use["gemmadness"]) {
 			LargeFunctionDlg.addNote("\c5-- Challenge Times --");
 			LargeFunctionDlg.addNote("These apply only if their corresponding score is blank");
-			LargeFunctionDlg.addTextEditField("EMI_GoldTime", "Gold Time:", MissionInfo.goldTime, 100, -1);
-			LargeFunctionDlg.addTextEditField("EMI_PlatinumTime", "Platinum time:", MissionInfo.platinumTime, 100, -1);
-			LargeFunctionDlg.addTextEditField("EMI_UltimateTime", "Ultimate time:", MissionInfo.ultimateTime, 100, -1);
-			LargeFunctionDlg.addTextEditField("EMI_AwesomeTime", "Awesome time:", MissionInfo.awesomeTime, 100, -1);
+			LargeFunctionDlg.addTimeEditField("EMI_GoldTime", "Gold Time:", MissionInfo.goldTime, 100, -1);
+			LargeFunctionDlg.addTimeEditField("EMI_PlatinumTime", "Platinum time:", MissionInfo.platinumTime, 100, -1);
+			LargeFunctionDlg.addTimeEditField("EMI_UltimateTime", "Ultimate time:", MissionInfo.ultimateTime, 100, -1);
+			LargeFunctionDlg.addTimeEditField("EMI_AwesomeTime", "Awesome time:", MissionInfo.awesomeTime, 100, -1);
 		}
 	}
 
@@ -251,6 +251,10 @@ function emibutton(%revert) {
 	}
 }
 
+/**
+ * @param {Type} %modeA
+ * @param {Type} %modeB
+ */
 function ModeSort(%modeA, %modeB) {
 	if (%modeA.complete != %modeB.complete) {
 		return %modeA.complete > %modeB.complete;
@@ -295,6 +299,9 @@ function EMI_replaceGameModes(%newMode, %on) {
 	%modes.delete();
 }
 
+/**
+ * @param {LargeFunctionDlg} %gui
+ */
 function editMissionInfo(%gui) {
 	%modes = Array(EMI_ModesArray);
 	%gm = "";
@@ -352,6 +359,7 @@ function editMissionInfo(%gui) {
 	miAssign(platinumSpawnChance, EMI_Hunt_PGSC,            $Game::isMode["hunt"]);
 
 	miAssign(score,         EMI_ParScore,      !%useTime);
+	miAssign(goldScore,     EMI_GoldScore,     !%useTime);
 	miAssign(platinumScore, EMI_PlatinumScore, !%useTime);
 	miAssign(ultimateScore, EMI_UltimateScore, !%useTime);
 	miAssign(awesomeScore,  EMI_AwesomeScore,  !%useTime);
@@ -429,6 +437,9 @@ function editMissionInfo(%gui) {
 	EWorldEditor.isDirty = true;
 }
 
+/**
+ * @param {GuiControl} %control
+ */
 function miAssign(%field, %control, %cond) {
 	if (!isObject(%control) || (%cond !$= "" && !%cond)) {
 		MissionInfo.setFieldValue(%field, "");

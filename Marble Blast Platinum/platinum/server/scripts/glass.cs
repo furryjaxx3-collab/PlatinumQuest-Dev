@@ -46,35 +46,92 @@
 // 	};
 // } else {
 datablock StaticShapeData(glass_3shape) {
+	className = "LegacyGlass";
 	shapeFile = "~/data/shapes/Glass/Col/3x3.dts";
 	renderBin = "TranslucentPreGlow";
+	category = "Glass";
 };
 
 datablock StaticShapeData(glass_6shape: glass_3shape) {
 	shapeFile = "~/data/shapes/Glass/Col/6x3.dts";
 	renderBin = "TranslucentPreGlow";
+	category = "Glass";
 };
 
 datablock StaticShapeData(glass_9shape: glass_3shape) {
 	shapeFile = "~/data/shapes/Glass/Col/9x3.dts";
 	renderBin = "TranslucentPreGlow";
+	category = "Glass";
 };
 
 datablock StaticShapeData(glass_12shape: glass_3shape) {
 	shapeFile = "~/data/shapes/Glass/Col/12x3.dts";
 	renderBin = "TranslucentPreGlow";
+	category = "Glass";
 };
 
 datablock StaticShapeData(glass_15shape: glass_3shape) {
 	shapeFile = "~/data/shapes/Glass/Col/15x3.dts";
 	renderBin = "TranslucentPreGlow";
+	category = "Glass";
 };
 
 datablock StaticShapeData(glass_18shape: glass_3shape) {
 	shapeFile = "~/data/shapes/Glass/Col/18x3.dts";
 	renderBin = "TranslucentPreGlow";
+	category = "Glass";
 };
 // }
+
+datablock StaticShapeData(glass_3shape_mbu) {
+	shapeFile = "~/data/shapes_mbu/structures/glass_3.dts";
+	renderBin = "TranslucentPreGlow";
+	useShaders = true;
+	category = "Glass";
+};
+
+datablock StaticShapeData(glass_6shape_mbu: glass_3shape_mbu) {
+	shapeFile = "~/data/shapes_mbu/structures/glass_6.dts";
+	renderBin = "TranslucentPreGlow";
+	useShaders = true;
+};
+
+datablock StaticShapeData(glass_9shape_mbu: glass_3shape_mbu) {
+	shapeFile = "~/data/shapes_mbu/structures/glass_9.dts";
+	renderBin = "TranslucentPreGlow";
+	useShaders = true;
+	category = "Glass";
+};
+
+datablock StaticShapeData(glass_12shape_mbu: glass_3shape_mbu) {
+	shapeFile = "~/data/shapes_mbu/structures/glass_12.dts";
+	renderBin = "TranslucentPreGlow";
+	useShaders = true;
+	category = "Glass";
+};
+
+datablock StaticShapeData(glass_15shape_mbu: glass_3shape_mbu) {
+	shapeFile = "~/data/shapes_mbu/structures/glass_15.dts";
+	renderBin = "TranslucentPreGlow";
+	useShaders = true;
+};
+
+datablock StaticShapeData(glass_18shape_mbu: glass_3shape_mbu) {
+	shapeFile = "~/data/shapes_mbu/structures/glass_18.dts";
+	renderBin = "TranslucentPreGlow";
+	useShaders = true;
+	category = "Glass";
+};
+
+/**
+ * @param {StaticShapeData} %this
+ * @param {StaticShape} %obj
+ */
+function LegacyGlass::onAdd(%this, %obj) {
+	if ($pref::spchanges && !lb() && ((MissionInfo.game $= "Ultra") || (MissionInfo.modification $= "Ultra"))) {
+		%obj.setDataBlock(%this.getName() @ "_mbu");
+	}
+}
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 //This whole ass .cs is barren and I'm going to make fucking use of it with Marble Blast XP shapes. - Daniel
@@ -95,6 +152,10 @@ datablock StaticShapeData(ForceFieldBumper : ForceFieldPost) {
 	playAnimation = true;
 };
 
+/**
+ * @param {StaticShapeData} %this
+ * @param {StaticShape} %obj
+ */
 function Empty::onAdd(%this, %obj) {
 	if ($TexturePack::MBXP && %obj.realDataBlock $= "ForceFieldPost" && !lb()) {
 		%obj.setDataBlock("ForceFieldPost");
@@ -111,6 +172,10 @@ function Empty::onAdd(%this, %obj) {
 	}
 }
 
+/**
+ * @param {ForceFieldClass} %this
+ * @param {ShapeBase} %obj
+ */
 function ForceFieldClass::onAdd(%this, %obj) {
 	if (%this.playAnimation)
 		%obj.playThread(0,"ambient_ifl");
@@ -128,6 +193,10 @@ datablock StaticShapeData(StartPad_MBXP : StartPad) {
 	playAnimation = true;
 };
 
+/**
+ * @param {StaticShapeData} %this
+ * @param {StaticShape} %obj
+ */
 function EndPad_MBXP::onAdd(%this, %obj) {
 	$Game::EndPad = %obj;
 	%obj.setName("EndPoint");
@@ -136,6 +205,10 @@ function EndPad_MBXP::onAdd(%this, %obj) {
 	%obj.playThread(2, "effect_vis");
 }
 
+/**
+ * @param {StaticShapeData} %this
+ * @param {StaticShape} %obj
+ */
 function StartPad_MBXP::onAdd(%this, %obj) {
 	$Game::StartPad = %obj;
 	%obj.setName("StartPoint");

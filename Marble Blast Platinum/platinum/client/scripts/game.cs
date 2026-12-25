@@ -150,6 +150,9 @@ function updateGameDiscordStatus() {
 	}
 }
 
+/**
+ * @param {ScriptObject} %info
+ */
 function getBestTimes(%info) {
 	%file = (%info.file $= "" ? $Client::MissionFile : %info.file);
 
@@ -492,6 +495,18 @@ function recordScore() {
 	}
 }
 
+function shouldSkipHighScoreNameEntry() {
+	if (lb()) {
+		return true;
+	}
+
+	if ($pref::HighScoreName $= "") {
+		return false;
+	}
+
+	return $pref::DisableHighScoreNamePopup;
+}
+
 function clientCmdGameEnd() {
 	if ($Client::PlayingDemo || $playingDemo) {
 		return;
@@ -538,7 +553,7 @@ function clientCmdGameEnd() {
 		else
 			%msgIn = " fifth";
 
-		if (($pref::DisableHighScoreNamePopup || ($pref::RtaSkipNameEntry && RtaSpeedrun.isEnabled)) && $pref::HighScoreName !$= "") {
+		if (shouldSkipHighScoreNameEntry()) {
 			EnterNameDlg.setVisible(false);
 			EnterNameEdit.makeFirstResponder(false);
 		} else {
@@ -861,7 +876,11 @@ function reformatGameEndText() {
 			%text = %text @ "<just:left>Rating:<just:right>" @ ($LB::RatingPending ? "..." : %rating) @ "\n";
 			%text = %text @ "<just:left>General Rating:<just:right>" @ formatRating($LB::TotalRating) @ "\n";
 		}
-		%text = %text @ "<just:left>Global Level Rank:<just:right>" @ ($LB::RatingPending ? "..." : $LB::LevelPosition);
+		%ranking = $LB::LevelPosition;
+		if ($LB::PositionDelta > 0) {
+			%ranking  = "<color:00ff00>(+" @ $LB::PositionDelta @ ")<color:000000> " @ %ranking;
+		}
+		%text = %text @ "<just:left>Global Level Rank:<just:right>" @ ($LB::RatingPending ? "..." : %ranking);
 
 		EG_Rating.setText(%text);
 	} else {
@@ -911,6 +930,9 @@ function reformatGameEndText() {
 
 	ClientMode::callback("updateEndGame");
 }
+/**
+ * @param {SimGroup} %group
+ */
 function anyRespawningTTs(%group) {
 	%count = %group.getCount();
 	for (%i = 0; %i < %count; %i++) {
@@ -926,6 +948,9 @@ function anyRespawningTTs(%group) {
 	}
 	return false;
 }
+/**
+ * @param {SimGroup} %group
+ */
 function countTTs(%group) {
 	// stolen from countgems function in server/game.cs
 	%tts = 0;
@@ -940,6 +965,9 @@ function countTTs(%group) {
 	}
 	return %tts;
 }
+/**
+ * @param {SimGroup} %group
+ */
 function countInvisibleTTs(%group) {
 	%tts = 0;
 	%count = %group.getCount();
@@ -977,119 +1005,9 @@ function getScoreFormatting(%score, %info, %showAwesome, %placement) {
 
 //-----------------------------------------------------------------------------
 
-function formatTime(%time, %tab) {
-	%isNeg = (%tab ? "\t" : "");
-	if (%time < 0) {
-		%time = -%time;
-		%isNeg = (%tab ? "\t-" : "-");
-	}
-	%hundredth = div64_int(mod64_int(%time, 1000), 10);
-	%totalSeconds = div64_int(%time, 1000);
-	%seconds = %totalSeconds % 60;
-	%minutes = (%totalSeconds - %seconds) / 60;
-
-	%secondsOne   = %seconds % 10;
-	%secondsTen   = (%seconds - %secondsOne) / 10;
-	%minutesOne   = %minutes % 10;
-	%minutesTen   = (%minutes - %minutesOne) / 10;
-	%hundredthOne = %hundredth % 10;
-	%hundredthTen = (%hundredth - %hundredthOne) / 10;
-
-	if ($pref::Thousandths) {
-		return %isNeg @ %minutesTen @ %minutesOne @ ":" @
-		       %secondsTen @ %secondsOne @ "." @
-		       %hundredthTen @ %hundredthOne @(%time % 10);
-	} else {
-		return %isNeg @ %minutesTen @ %minutesOne @ ":" @
-		       %secondsTen @ %secondsOne @ "." @
-		       %hundredthTen @ %hundredthOne;
-	}
-}
-
-function formatTimeSeconds(%time, %tab) {
-	%isNeg = (%tab ? "\t" : "");
-	if (%time < 0) {
-		%time = -%time;
-		%isNeg = (%tab ? "\t-" : "-");
-	}
-	%totalSeconds = div64_int(%time, 1000);
-	%seconds = %totalSeconds % 60;
-	%minutes = (%totalSeconds - %seconds) / 60;
-
-	%secondsOne   = %seconds % 10;
-	%secondsTen   = (%seconds - %secondsOne) / 10;
-	%minutesOne   = %minutes % 10;
-	%minutesTen   = (%minutes - %minutesOne) / 10;
-
-	return %isNeg @ %minutesTen @ %minutesOne @ ":" @
-	       %secondsTen @ %secondsOne;
-}
-
-function formatTimeHours(%time) {
-	%hours = div64_int(%time, 3600);
-
-	%minutes = div64_int(%time, 60) - (%hours * 60);
-	%seconds = %time % 60;
-
-	%secondsOne   = %seconds % 10;
-	%secondsTen   = div64_int(%seconds, 10);
-	%minutesOne   = %minutes % 10;
-	%minutesTen   = div64_int(%minutes, 10);
-	%hoursOne	  = %hours % 10;
-	%hoursTen     = div64_int(%hours, 10);
-
-	return %hoursTen @ %hoursOne @ ":" @
-	       %minutesTen @ %minutesOne @ ":" @
-	       %secondsTen @ %secondsOne;
-}
-
-function formatTimeHoursMs(%time) {
-	%hours = div64_int(%time, 3600000);
-	%minutes = div64_int(mod64_int(%time, 3600000), 60000);
-	%seconds = div64_int(mod64_int(%time, 60000), 1000);
-	%thousandths = mod64_int(%time, 1000);
-
-	%secondsOne   = %seconds % 10;
-	%secondsTen   = mFloor(%seconds / 10);
-	%minutesOne   = %minutes % 10;
-	%minutesTen   = mFloor(%minutes / 10);
-	%hoursOne	  = %hours % 10;
-	%hoursTen     = mFloor(%hours / 10);
-	%thousandthsOne = %thousandths % 10;
-	%thousandthsTen = mFloor((%thousandths % 100) / 10);
-	%thousandthsHun = mFloor(%thousandths / 100);
-
-	%result = (%hours > 0 ? (%hoursTen > 0 ? %hoursTen : "") @ %hoursOne @ ":" : "") @
-	          %minutesTen @ %minutesOne @ ":" @
-	          %secondsTen @ %secondsOne @ "." @
-	          %thousandthsHun @ %thousandthsTen;
-	if ($pref::Thousandths)
-		%result = %result @ %thousandthsOne;
-
-	return %result;
-}
-
-function formatTimeDays(%time) {
-	%days = $pref::TotalTimerDaysAdd;
-	%hours = mFloor(%time / 3600);
-	%minutes = mFloor(%time / 60) - (%hours * 60);
-	%seconds = %time - (%minutes * 60) - (%hours * 3600);
-
-	%secondsOne   = %seconds % 10;
-	%secondsTen   = mFloor(%seconds / 10);
-	%minutesOne   = %minutes % 10;
-	%minutesTen   = mFloor(%minutes / 10);
-	%hoursOne	  = %hours % 10;
-	%hoursTen     = mFloor(%hours / 10);
-	%daysOne	  = %days % 10;
-	%daysTen      = mFloor(%days / 10);
-
-	return %daysTen @ %daysOne @ ":" @
-	       %hoursTen @ %hoursOne @ ":" @
-	       %minutesTen @ %minutesOne @ ":" @
-	       %secondsTen @ %secondsOne;
-}
-
+/**
+ * @param {ActionMap} %this
+ */
 function ActionMap::isPushed(%this) {
 	if (!isObject(%this))
 		return false;

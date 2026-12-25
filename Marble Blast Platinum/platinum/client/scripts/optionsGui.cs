@@ -20,6 +20,9 @@
 // DEALINGS IN THE SOFTWARE.
 //-----------------------------------------------------------------------------
 
+/**
+ * @param {OptionsGui} %this
+ */
 function OptionsGui::setTab(%this, %tab) {
 	OptionsGraphicsPanel.setVisible(%tab $= "Graphics");
 	OptionsGameplayPanel.setVisible(%tab $= "Gameplay");
@@ -75,6 +78,9 @@ function OptionsGui::setTab(%this, %tab) {
 	}
 }
 
+/**
+ * @param {OptionsGui} %this
+ */
 function OptionsGui::show(%this, %content) {
 	%this.content = %content;
 	if (%content $= "exit") {
@@ -86,6 +92,9 @@ function OptionsGui::show(%this, %content) {
 
 // redoing the Home button because this
 //       gui is now used for lb support
+/**
+ * @param {OptionsGui} %this
+ */
 function OptionsGui::back(%this) {
 	if (%this.content $= "exit") {
 		//Make sure we can still play
@@ -105,6 +114,9 @@ function OptionsGui::back(%this) {
 	}
 }
 
+/**
+ * @param {OptionsGui} %this
+ */
 function OptionsGui::onWake(%this, %dontDiscard) {
 	buildResolutionList();
 	if ($platform $= "windows")
@@ -123,6 +135,9 @@ function OptionsGui::onWake(%this, %dontDiscard) {
 	copyBlurImage(PM_MissionImage.bitmap);
 }
 
+/**
+ * @param {OptionsGui} %this
+ */
 function OptionsGui::apply(%this) {
 	updateFrameController();
 	savePrefs();
@@ -134,21 +149,8 @@ function OptionsGui::apply(%this) {
 	cleanupReflectiveMarble();
 
 	if ($Options::ResolutionChanged) {
-		%newDisplay = ($pref::Video::displayDevice !$= getDisplayDeviceName());
 		%newRes = ($pref::Video::resolution !$= getResolution());
-
-		if (%newDisplay) {
-			disablePostFX();
-			disableBlur();
-			disableShaders();
-			reloadDts();
-			setDisplayDevice($pref::Video::displayDevice,
-			                 firstWord($pref::Video::resolution),
-			                 getWord($pref::Video::resolution, 1),
-			                 getWord($pref::Video::resolution, 2),
-			                 $pref::Video::fullScreen);
-			//OptionsGui::deviceDependent( %this );
-		} else if (%newRes) {
+		if (%newRes) {
 			disablePostFX();
 			disableBlur();
 			disableShaders();
@@ -308,6 +310,9 @@ function buildRendererList() {
 
 //-----------------------------------------------------------------------------
 
+/**
+ * @param {GuiSliderCtrl} %this
+ */
 function GuiSliderCtrl::getFormattedValue(%this, %min, %max) {
 	//Raw value
 	%value = %this.getValue();
@@ -327,12 +332,18 @@ function GuiSliderCtrl::getFormattedValue(%this, %min, %max) {
 	return %value;
 }
 
+/**
+ * @param {GuiSliderCtrl} %this
+ */
 function GuiSliderCtrl::getTickSize(%this) {
 	%thisMin = getWord(%this.range, 0);
 	%thisMax = getWord(%this.range, 1);
 	return (%thisMax - %thisMin) / %this.ticks;
 }
 
+/**
+ * @param {GuiSliderCtrl} %this
+ */
 function GuiSliderCtrl::getJoyTickSize(%this) {
 	%thisMin = getWord(%this.range, 0);
 	%thisMax = getWord(%this.range, 1);
@@ -511,30 +522,6 @@ $Options::Type    ["Audio", 8] = "boolean";
 // Gameplay
 
 $i = -1;
-$Options::Name    ["Gameplay", $i++] = "thousandths";
-$Options::Title   ["Gameplay", $i  ] = "Timer Precision";
-$Options::Tooltip ["Gameplay", $i  ] = "Adjust the precision of the displayed run timer in-game. This does not affect performance.";
-$Options::Type    ["Gameplay", $i  ] = "boolean";
-$Options::Name    ["Gameplay", $i++] = "timeTravelTimer";
-$Options::Title   ["Gameplay", $i  ] = "Time Travel Timer";
-$Options::Tooltip ["Gameplay", $i  ] = "Adjust the precision of the displayed Time Travel duration timer, or disable it entirely.";
-$Options::Type    ["Gameplay", $i  ] = "boolean";
-$Options::Name    ["Gameplay", $i++] = "fpsCounter";
-$Options::Title   ["Gameplay", $i  ] = "Performance Display";
-$Options::Tooltip ["Gameplay", $i  ] = "Enable or disable the FPS (Frames per Second) and TPS (Ticks per Second) counters shown in the bottom right corner of the screen.";
-$Options::Type    ["Gameplay", $i  ] = "value";
-$Options::Name    ["Gameplay", $i++] = "freelook";
-$Options::Title   ["Gameplay", $i  ] = "Free-Look";
-$Options::Tooltip ["Gameplay", $i  ] = "Enable or disable Free-Look mode. This allows the camera to be moved up and down without holding the dedicated key to do so.";
-$Options::Type    ["Gameplay", $i  ] = "boolean";
-$Options::Name    ["Gameplay", $i++] = "helptriggers";
-$Options::Title   ["Gameplay", $i  ] = "Help Bubbles";
-$Options::Tooltip ["Gameplay", $i  ] = "Enable or disable help bubbles.";
-$Options::Type    ["Gameplay", $i  ] = "boolean";
-$Options::Name    ["Gameplay", $i++] = "screenshotMode";
-$Options::Title   ["Gameplay", $i  ] = "HUD Visibility";
-$Options::Tooltip ["Gameplay", $i  ] = "Adjust which parts of the in-game HUD are shown or hidden. This can be useful for creating clean screenshots without the HUD or chat.";
-$Options::Type    ["Gameplay", $i  ] = "boolean";
 $Options::Name    ["Gameplay", $i++] = "fov";
 $Options::Title   ["Gameplay", $i  ] = "Field of View";
 $Options::Tooltip ["Gameplay", $i  ] = "Adjust the FOV (Field of View) of the camera. A higher FOV allows you to see more of the environment, while a lower FOV provides a more focused view.";
@@ -543,6 +530,39 @@ $Options::Min     ["Gameplay", $i  ] = 60;
 $Options::Max     ["Gameplay", $i  ] = 140;
 $Options::Ticks   ["Gameplay", $i  ] = 80; //Every 1
 $Options::JoyTicks["Gameplay", $i  ] = 16; //Every 5
+$Options::Name    ["Gameplay", $i++] = "freelook";
+$Options::Title   ["Gameplay", $i  ] = "Free-Look";
+$Options::Tooltip ["Gameplay", $i  ] = "Enable or disable Free-Look mode. This allows the camera to be moved up and down without holding the dedicated key to do so.";
+$Options::Type    ["Gameplay", $i  ] = "boolean";
+$Options::Name    ["Gameplay", $i++] = "thousandths";
+$Options::Title   ["Gameplay", $i  ] = "Timer Precision";
+$Options::Tooltip ["Gameplay", $i  ] = "Adjust the precision of the displayed run timer in-game. This does not affect performance.";
+$Options::Type    ["Gameplay", $i  ] = "boolean";
+$Options::Name    ["Gameplay", $i++] = "timeTravelTimer";
+$Options::Title   ["Gameplay", $i  ] = "Time Travel Timer";
+$Options::Tooltip ["Gameplay", $i  ] = "Adjust the precision of the displayed Time Travel duration timer, or disable it entirely.";
+$Options::Type    ["Gameplay", $i  ] = "boolean";
+$Options::Name    ["Gameplay", $i++] = "DisableHighScoreNamePopup";
+$Options::Title   ["Gameplay", $i  ] = "Skip Name Entry";
+$Options::Tooltip ["Gameplay", $i  ] = "Enable or disable the prompt to attribute a name to new top scores offline.";
+$Options::Type    ["Gameplay", $i  ] = "boolean";
+
+$Options::AutoHighScoreField = $i++;
+$Options::Name    ["Gameplay", $Options::AutoHighScoreField] = "HighScoreName";
+$Options::Title   ["Gameplay", $Options::AutoHighScoreField] = "Top Score Name";
+$Options::Tooltip ["Gameplay", $Options::AutoHighScoreField] = "The name all new top scores will automatically be saved under. If left blank, you will still be required to input a name when saving a top score.";
+$Options::Ctrl    ["Gameplay", $Options::AutoHighScoreField] = "textbox";
+$Options::Length  ["Gameplay", $Options::AutoHighScoreField] = 255;
+$Options::Disable ["Gameplay", $Options::AutoHighScoreField] = (!$pref::DisableHighScoreNamePopup);
+
+$Options::Name    ["Gameplay", $i++] = "helptriggers";
+$Options::Title   ["Gameplay", $i  ] = "Help Bubbles";
+$Options::Tooltip ["Gameplay", $i  ] = "Enable or disable help bubbles.";
+$Options::Type    ["Gameplay", $i  ] = "boolean";
+$Options::Name    ["Gameplay", $i++] = "screenshotMode";
+$Options::Title   ["Gameplay", $i  ] = "HUD Visibility";
+$Options::Tooltip ["Gameplay", $i  ] = "Adjust which parts of the in-game HUD are shown or hidden. This can be useful for creating clean screenshots without the HUD or chat.";
+$Options::Type    ["Gameplay", $i  ] = "boolean";
 $Options::Name    ["Gameplay", $i++] = "maxRadarItems";
 $Options::Title   ["Gameplay", $i  ] = "Max Radar Items";
 $Options::Tooltip ["Gameplay", $i  ] = "Adjust the maximum number of items displayed on the radar. This can help reduce clutter on the radar in levels with many items.";
@@ -563,9 +583,17 @@ $Options::Name    ["Gameplay", $i++] = "particleSystem";
 $Options::Title   ["Gameplay", $i  ] = "Particle System";
 $Options::Tooltip ["Gameplay", $i  ] = "Change which game style particle effects will be modeled after.";
 $Options::Type    ["Gameplay", $i  ] = "value";
+$Options::Name    ["Gameplay", $i++] = "fpsCounter";
+$Options::Title   ["Gameplay", $i  ] = "Performance Display";
+$Options::Tooltip ["Gameplay", $i  ] = "Enable or disable the FPS (Frames per Second) and TPS (Ticks per Second) counters shown in the bottom right corner of the screen.";
+$Options::Type    ["Gameplay", $i  ] = "value";
 $Options::Name    ["Gameplay", $i++] = "advancedOptions";
 $Options::Title   ["Gameplay", $i  ] = "Advanced Options";
 $Options::Tooltip ["Gameplay", $i  ] = "Adjust more niche facets of the game, for players wishing to adjust their experience further.";
+$Options::Ctrl    ["Gameplay", $i  ] = "button";
+$Options::Name    ["Gameplay", $i++] = "hudLayout";
+$Options::Title   ["Gameplay", $i  ] = "HUD Layout";
+$Options::Tooltip ["Gameplay", $i  ] = "Configure anchor points and pixel offsets for gems, timer, item indicator, and blast bar.";
 $Options::Ctrl    ["Gameplay", $i  ] = "button";
 // $Options::Name    ["Gameplay", $i++] = "oobInsults";
 // $Options::Title   ["Gameplay", $i  ] = "OOB Insults";
@@ -1201,6 +1229,10 @@ function Opt_advancedOptions_edit() {
 	RootGui.pushDialog(AdvancedOptionsDlg);
 }
 
+function Opt_hudLayout_edit() {
+	RootGui.pushDialog(HudLayoutDlg);
+}
+
 //-----------------------------------------------------------------------------
 
 function Opt_automaticUI_getDisplay() {
@@ -1430,6 +1462,9 @@ function Opt_audioPack_increase() {
 
 //-----------------------------------------------------------------------------
 
+/**
+ * @param {OptionsGui} %this
+ */
 function OptionsGui::updateChannelVolume(%this, %channel) {
 	if (%channel < 1 || %channel > 8)
 		return;
@@ -1513,6 +1548,55 @@ function Opt_freelook_increase() {
 // function Opt_oobInsults_increase() {
 // 	$pref::showOOBMessages = !$pref::showOOBMessages;
 // }
+
+//-----------------------------------------------------------------------------
+
+function Opt_DisableHighScoreNamePopup_getDisplay() {
+	return $pref::DisableHighScoreNamePopup ? "Enabled" : "Disabled";
+}
+
+function Opt_DisableHighScoreNamePopup_getValue() {
+	return $pref::DisableHighScoreNamePopup;
+}
+
+function Opt_DisableHighScoreNamePopup_decrease() {
+	$pref::DisableHighScoreNamePopup = !$pref::DisableHighScoreNamePopup;
+
+	$Options::Disable["Gameplay", $Options::AutoHighScoreField] = (!$pref::DisableHighScoreNamePopup);
+	if (ControllerGui.isJoystick()) {
+		%control = ControllerGui.control.getName();
+	}
+	OptionsGui.buildTab("Gameplay");
+	if (ControllerGui.isJoystick()) {
+		ControllerGui.selectControl(%control);
+	}
+}
+
+function Opt_DisableHighScoreNamePopup_increase() {
+	$pref::DisableHighScoreNamePopup = !$pref::DisableHighScoreNamePopup;
+
+	$Options::Disable["Gameplay", $Options::AutoHighScoreField] = (!$pref::DisableHighScoreNamePopup);
+	if (ControllerGui.isJoystick()) {
+		%control = ControllerGui.control.getName();
+	}
+	OptionsGui.buildTab("Gameplay");
+	if (ControllerGui.isJoystick()) {
+		ControllerGui.selectControl(%control);
+	}
+}
+
+//-----------------------------------------------------------------------------
+
+function Opt_HighScoreName_getValue() {
+	return $pref::HighScoreName;
+}
+
+function Opt_HighScoreName_setValue(%value) {
+	$pref::HighScoreName = %value;
+}
+
+function Opt_HighScoreName_validate(%value) {
+}
 
 //-----------------------------------------------------------------------------
 
@@ -2172,12 +2256,16 @@ function Opt_autoLoginPassword_validate(%value) {
 
 //-----------------------------------------------------------------------------
 
+/**
+ * @param {OptionsGui} %this
+ */
 function OptionsGui::buildTab(%this, %tab) {
 	%content = ("Options" @ %tab @ "Content");
 	%content.clear();
 
 	%width = getWord(%content.extent, 0);
 	%rowHeight = 40;
+	%row = -1;
 
 	%titleFont = "<bold:32>";
 	%valueFontButton = "<bold:24><just:center>";
@@ -2252,7 +2340,7 @@ function OptionsGui::buildTab(%this, %tab) {
 			profile = "GuiDefaultProfile";
 			horizSizing = "right";
 			vertSizing = "bottom";
-			position = "0" SPC (%i * %rowHeight);
+			position = "0" SPC (%row++ * %rowHeight);
 			extent = %width SPC %rowHeight;
 			minExtent = "8 8";
 			visible = "1";
@@ -2774,6 +2862,9 @@ $Options::Events["JoyAxis"]   = "xaxis yaxis zaxis rxaxis ryaxis rzaxis xpov ypo
 $Options::Events["Key"]       = "a b c d e f g h i j k l m n o p q r s t u v w x y z 0 1 2 3 4 5 6 7 8 9 backspace tab return enter shift ctrl alt pause capslock escape space pagedown pageup end home left up right down print insert delete help win_lwindow win_rwindow win_apps cmd opt lopt ropt numpad0 numpad1 numpad2 numpad3 numpad4 numpad5 numpad6 numpad7 numpad8 numpad9 numpadmult numpadadd numpadsep numpadminus numpaddecimal numpaddivide numpadenter f1 f2 f3 f4 f5 f6 f7 f8 f9 f10 f11 f12 f13 f14 f15 f16 f17 f18 f19 f20 f21 f22 f23 f24 numlock scrolllock lshift rshift lcontrol rcontrol lalt ralt tilde minus equals lbracket rbracket backslash semicolon apostrophe comma period slash lessthan";
 $Options::Events["Mouse"]     = "xaxis yaxis zaxis button0 button1 button2 button3 button4 button5 button6 button7 button8";
 
+/**
+ * @param {OptionsGui} %this
+ */
 function OptionsGui::buildEvents(%this, %device, %category) {
 	for (%joy = 0; getJoystickAxes(%joy) !$= ""; %joy ++) {
 		for (%i = 0; %i < getWordCount($Options::Events[%category]); %i ++) {
@@ -2790,6 +2881,9 @@ OptionsGui.buildEvents("joystick", "JoyAxis");
 OptionsGui.buildEvents("keyboard", "Key");
 OptionsGui.buildEvents("mouse",    "Mouse");
 
+/**
+ * @param {OptionsGui} %this
+ */
 function OptionsGui::enableJoystick(%this) {
 	// this screws my computer up, making this a pref
 	if ($Pref::EnableDirectInput)
@@ -2803,6 +2897,9 @@ function OptionsGui::enableJoystick(%this) {
 	//GamePadMap.pop();
 }
 
+/**
+ * @param {OptionsGui} %this
+ */
 function OptionsGui::disableJoystick(%this) {
 	// this screws my computer up, making this a pref
 	if ($Pref::EnableDirectInput)
@@ -2832,6 +2929,9 @@ function getBindFunction(%function, %index) {
 	return %function @ (%index == 0 ? "" : %index);
 }
 
+/**
+ * @param {OptionsGui} %this
+ */
 function OptionsGui::generateHotkeysList(%this) {
 	%height = 37;
 
@@ -2896,6 +2996,7 @@ function OptionsGui::generateHotkeysList(%this) {
 					defaultText = "<bold:28>" @ %title @ ":";
 				});
 
+				/** @type {GuiBorderButtonCtrl} */
 				%addButton = "Opt_Input_Add_" @ %device @ "_" @ %bindFn;
 				%box.add(new GuiBorderButtonCtrl(%addButton) {
 					profile = "PQButton26Profile";
@@ -2920,6 +3021,7 @@ function OptionsGui::generateHotkeysList(%this) {
 				});
 				%sideButton = %addButton;
 			} else {
+				/** @type {GuiBorderButtonCtrl} */
 				%subButton = "Opt_Input_Sub_" @ %device @ "_" @ %bindFn;
 				%box.add(new GuiBorderButtonCtrl(%subButton) {
 					profile = "PQButton26Profile";
@@ -3023,6 +3125,9 @@ function OptionsGui::generateHotkeysList(%this) {
 	OptionsControlsKeyboardPanel.setVisible(!ControllerGui.isJoystick());
 }
 
+/**
+ * @param {OptionsGui} %this
+ */
 function OptionsGui::setControlDevice(%this, %device) {
 	$pref::Input::ControlDevice = %device;
 
@@ -3037,6 +3142,9 @@ function OptionsGui::setControlDevice(%this, %device) {
 	}
 }
 
+/**
+ * @param {OptionsGui} %this
+ */
 function OptionsGui::inputGoRight(%this, %box) {
 	OptionsControlsInvertLX.controlLeft = %box;
 	OptionsControlsInvertLY.controlLeft = %box;
@@ -3047,6 +3155,9 @@ function OptionsGui::inputGoRight(%this, %box) {
 	ControllerGui.selectControl(OptionsControlsInvertLX);
 }
 
+/**
+ * @param {OptionsGui} %this
+ */
 function OptionsGui::updateControlDisplay(%this) {
 	for (%i = 0; $Options::HotKey["Keyboard", %i, "Title"] !$= ""; %i ++) {
 		%function = $Options::HotKey["Keyboard", %i, "Function"];
@@ -3188,43 +3299,70 @@ function OptionsGui::updateControlDisplay(%this) {
 	%this.updateKeyboardSpeed();
 }
 
+/**
+ * @param {OptionsGui} %this
+ */
 function OptionsGui::setJoystickMovement(%this, %stick, %which) {
 	$pref::Input::Joystick::RightStickMovement = (%stick $= "LS" && %which $= "Camera") || (%stick $= "RS" && %which $= "Movement");
 	%this.updateControlDisplay();
 }
 
+/**
+ * @param {OptionsGui} %this
+ */
 function OptionsGui::updateJoystickSpeedX(%this) {
 	%value = OptionsControlsJoystickSpeedXSlider.getFormattedValue(10, 90);
 	OptionsControlsJoystickSpeedXTitle.setText("<bold:24>X: <just:right>" @ %value);
 }
 
+/**
+ * @param {OptionsGui} %this
+ */
 function OptionsGui::updateJoystickSpeedY(%this) {
 	%value = OptionsControlsJoystickSpeedYSlider.getFormattedValue(10, 90);
 	OptionsControlsJoystickSpeedYTitle.setText("<bold:24>Y: <just:right>" @ %value);
 }
 
+/**
+ * @param {OptionsGui} %this
+ */
 function OptionsGui::updateMouseSpeed(%this) {
 	opt_keyboardSpeed_setValue(OptionskeyboardSpeedValue.getFormattedValue());
 	OptionskeyboardSpeedDisplay.setText("<bold:24><just:right>" @ opt_keyboardSpeed_getDisplay());
 }
 
+/**
+ * @param {OptionsGui} %this
+ */
 function OptionsGui::updateKeyboardSpeed(%this) {
 	opt_mouseSpeed_setValue(OptionsmouseSpeedValue.getFormattedValue());
 	OptionsmouseSpeedDisplay.setText("<bold:24><just:right>" @ opt_mouseSpeed_getDisplay());
 }
 
+/**
+ * @param {OptionsGui} %this
+ */
 function OptionsGui::setYAxis(%this, %value) {
 	%this.eventValue[0, "JoyAxis",  "yaxis"] = %value;
 	%this.updateControlDisplay();
 }
+/**
+ * @param {OptionsGui} %this
+ */
 function OptionsGui::setRYAxis(%this, %value) {
 	%this.eventValue[0, "JoyAxis", "ryaxis"] = %value;
 	%this.updateControlDisplay();
 }
+/**
+ * @param {OptionsGui} %this
+ */
 function OptionsGui::setXAxis(%this, %value) {
 	%this.eventValue[0, "JoyAxis",  "xaxis"] = %value;
 	%this.updateControlDisplay();
 }
+/**
+ * @param {OptionsGui} %this
+ */
 function OptionsGui::setRXAxis(%this, %value) {
 	%this.eventValue[0, "JoyAxis", "rxaxis"] = %value;
 	%this.updateControlDisplay();
@@ -3232,6 +3370,10 @@ function OptionsGui::setRXAxis(%this, %value) {
 
 //-----------------------------------------------------------------------------
 
+/**
+ * @param {OptionsGui} %this
+ * @param {GuiControl} %ctrl
+ */
 function OptionsGui::addBinding(%this, %ctrl, %name) {
 	%map = ($pref::Input::ControlDevice $= "Joystick") ? JoystickMap : MoveMap;
 
@@ -3247,6 +3389,10 @@ function OptionsGui::addBinding(%this, %ctrl, %name) {
 	%this.remap(%bindFn, %name);
 }
 
+/**
+ * @param {OptionsGui} %this
+ * @param {GuiControl} %ctrl
+ */
 function OptionsGui::removeBinding(%this, %ctrl, %name) {
 	if ($pref::Input::ControlDevice $= "Joystick") {
 		//TODO: DI triggers
@@ -3259,6 +3405,10 @@ function OptionsGui::removeBinding(%this, %ctrl, %name) {
 	%this.generateHotkeysList();
 }
 
+/**
+ * @param {OptionsGui} %this
+ * @param {GuiControl} %ctrl
+ */
 function OptionsGui::remap(%this, %ctrl, %name) {
 	if ($pref::Input::ControlDevice $= "Joystick") {
 		//Joystick rebinding
@@ -3279,6 +3429,9 @@ function OptionsGui::remap(%this, %ctrl, %name) {
 	Canvas.pushDialog(RemapDlg);
 }
 
+/**
+ * @param {OptionsGui} %this
+ */
 function OptionsGui::closeRemap(%this) {
 	Canvas.popDialog(RemapDlg);
 
@@ -3289,6 +3442,9 @@ function OptionsGui::closeRemap(%this) {
 
 //------------------------------------------------------------------------------
 
+/**
+ * @param {OptionsGui} %this
+ */
 function OptionsGui::checkBindings(%this) {
 	%map = ($pref::Input::ControlDevice $= "Joystick") ? JoystickMap : MoveMap;
 
@@ -3317,6 +3473,9 @@ function OptionsGui::checkBindings(%this) {
 
 //------------------------------------------------------------------------------
 
+/**
+ * @param {OptionsGui} %this
+ */
 function OptionsGui::redoMapping(%this, %device, %action, %cmd) {
 	if (%this.joyRemapping) {
 		%this.setJoyMapping(%action);
@@ -3326,6 +3485,9 @@ function OptionsGui::redoMapping(%this, %device, %action, %cmd) {
 	}
 }
 
+/**
+ * @param {OptionsGui} %this
+ */
 function OptionsGui::onNewBinding(%this) {
 	%this.checkBindings();
 	%this.updateControlDisplay();
@@ -3346,6 +3508,9 @@ function findRemapCmdIndex(%command) {
 	return -1;
 }
 
+/**
+ * @param {OptRemapInputCtrl} %this
+ */
 function OptRemapInputCtrl::onInputEvent(%this, %device, %action) {
 	error("** onInputEvent called - device = " @ %device @ ", action = " @ %action @ " **");
 
@@ -3395,6 +3560,9 @@ function OptRemapInputCtrl::onInputEvent(%this, %device, %action) {
 	}
 }
 
+/**
+ * @param {OptionsGui} %this
+ */
 function OptionsGui::exportJoystick(%this, %target, %category) {
 	for (%joy = 0; getJoystickAxes(%joy) !$= ""; %joy ++) {
 		for (%i = 0; %i < getWordCount($Options::Events[%category]); %i ++) {
@@ -3406,6 +3574,9 @@ function OptionsGui::exportJoystick(%this, %target, %category) {
 	}
 }
 
+/**
+ * @param {OptionsGui} %this
+ */
 function OptionsGui::event(%this, %joy, %category, %event, %val) {
 	%this.eventValue[%joy, %category, %event] = %val;
 
@@ -3465,14 +3636,20 @@ function OptionsGui::event(%this, %joy, %category, %event, %val) {
 	}
 }
 
+/**
+ * @param {OptionsGui} %this
+ */
 function OptionsGui::cancelDITriggerBind(%this) {
 	%this.remapDInput = false;
 	%this.remapDInputTrigger = "";
 
 	//Restart the remapping
-	%this.remapJoystick(%this.remapName, %this.remapCommand);
+	// %this.remapJoystick(%this.remapName, %this.remapCommand);
 }
 
+/**
+ * @param {OptionsGui} %this
+ */
 function OptionsGui::onJoyRebind(%this, %action) {
 	%this.closeRemap();
 
@@ -3512,6 +3689,9 @@ function OptionsGui::onJoyRebind(%this, %action) {
 	}
 }
 
+/**
+ * @param {OptionsGui} %this
+ */
 function OptionsGui::setJoyMapping(%this, %action) {
 	if (!%this.joyRemapping) {
 		echo("setJoyMapping when not mapping");

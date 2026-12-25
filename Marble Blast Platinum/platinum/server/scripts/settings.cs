@@ -53,6 +53,9 @@ function serverAddSetting(%id, %name, %variable, %public, %type, %min, %max) {
 	$MP::Server::Setting[%index, "max"]      = %max;
 }
 
+/**
+ * @param {GameConnection} %client
+ */
 function serverCmdServerSetting(%client, %setting, %value) {
 	%id = $MP::Server::Setting[%setting];
 	if (%id $= "") {
@@ -134,6 +137,9 @@ function serverSetSetting(%setting, %value) {
 	return "";
 }
 
+/**
+ * @param {GameConnection} %this
+ */
 function GameConnection::sendSettingsList(%this) {
 	commandToClient(%this, 'ServerSettingsList');
 	for (%i = 0; %i < $MP::Server::Settings; %i ++) {
@@ -180,7 +186,6 @@ function onPreServerVariableSet(%id, %previous, %value) {
 
 //Called after a server variable is set
 function onPostServerVariableSet(%id, %previous, %value) {
-	echo(%id NL %previous NL %value);
 	switch$ (%id) {
 	case "ForceSpectators":
 		for (%i = 0; %i < ClientGroup.getCount(); %i ++) {
@@ -207,8 +212,7 @@ function onPostServerVariableSet(%id, %previous, %value) {
 			activateMode("competitive"); // makes the 'mode' appear consistent (there is no code in competitive.cs)
 			for (%i = 0; %i < ClientGroup.getCount(); %i ++) {
 				%client = ClientGroup.getObject(%i);
-				%client.addBubbleLine("Competitive Mode is on. Gems respawn after 20 seconds, and that time drops if 3 or fewer gems remain. No quickspawn.");
-				$MP::ScoreSendingDisabled = true;
+				%client.addBubbleLine("Competitive Mode is on. Gems respawn after 20 seconds, and that time drops if 3 or less gems remain. No quickspawn.");
 			}
 		} else {
 			deactivateMode("competitive"); // makes the 'mode' appear consistent (there is no code in competitive.cs)
@@ -217,11 +221,9 @@ function onPostServerVariableSet(%id, %previous, %value) {
 				%client.addBubbleLine("Competitive Mode is now off.");
 			}
 			Hunt_CompetitiveClearTimer();
-			$MP::ScoreSendingDisabled = false;
 
 			for (%i = 0; %i < ClientGroup.getCount(); %i ++) {
 				if (ClientGroup.getObject(%i).getGemCount() != 0 && $Game::State $= "Go") {
-					$MP::ScoreSendingDisabled = true;
 					break;
 				}
 			}

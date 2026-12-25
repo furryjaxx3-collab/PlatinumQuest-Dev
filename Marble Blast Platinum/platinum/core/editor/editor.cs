@@ -66,6 +66,9 @@ function Editor::create() {
 }
 
 
+/**
+ * @param {Editor} %this
+ */
 function Editor::onAdd(%this) {
 	// Basic stuff
 	exec("./cursors.cs");
@@ -120,6 +123,8 @@ function Editor::loadFunctions() {
 		exec("./functions/editPathTrigger.cs");
 		exec("./functions/editPhysModTrigger.cs");
 		exec("./functions/editPushButton.cs");
+		exec("./functions/editPath.cs");
+		exec("./functions/editSun.cs");
 		exec("./functions/parentConfig.cs");
 	}
 }

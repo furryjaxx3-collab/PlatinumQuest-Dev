@@ -49,7 +49,7 @@ new GuiControl(PlayGui) {
 		minExtent = "8 8";
 		visible = "0";
 		helpTag = "0";
-		bitmap = "./game/underwaterOL.png";
+		bitmap = "./game/underwaterOL/base.png";
 		wrap = "0";
 	};
 	new GuiControl(PlayGuiContent) {
@@ -166,7 +166,7 @@ new GuiControl(PlayGui) {
 			horizSizing = "right";
 			vertSizing = "height";
 			position = "20 100";
-			extent = "300 500";
+			extent = "460 500";
 			minExtent = "8 8";
 			visible = "0";
 			helpTag = "0";
@@ -312,7 +312,7 @@ new GuiControl(PlayGui) {
 					horizSizing = "right";
 					vertSizing = "bottom";
 					position = "205 28";
-					extent = "55 55";
+					extent = "70 55";
 					minExtent = "8 8";
 					visible = "1";
 					lineSpacing = "2";
@@ -424,7 +424,7 @@ new GuiControl(PlayGui) {
 				profile = "GuiDefaultProfile";
 				horizSizing = "right";
 				vertSizing = "bottom";
-				position = "66 0";
+				position = "48 0";
 				extent = "43 55";
 				minExtent = "8 8";
 				visible = "0";
@@ -618,23 +618,6 @@ new GuiControl(PlayGui) {
 				};
 			};
 		};
-		new GuiObjectView(HUD_ShowPowerUp) {
-			profile = "GuiButtonProfile";
-			horizSizing = "left";
-			vertSizing = "bottom";
-			position = "712 18";
-			extent = "68 67";
-			minExtent = "8 8";
-			visible = "1";
-			helpTag = "0";
-			cameraZRot = "0";
-			forceFOV = "0";
-			skin = "base";
-			cameraRotX = "0";
-			cameraZRotSpeed = "0.001";
-			orbitDistance = "50";
-			autoSize = "1";
-		};
 		new GuiBitmapCtrl(HUD_PowerupBackground) {
 			profile = "GuiDefaultProfile";
 			horizSizing = "left";
@@ -646,6 +629,24 @@ new GuiControl(PlayGui) {
 			helpTag = "0";
 			bitmap = "./game/powerup.png";
 			wrap = "0";
+
+			new GuiObjectView(HUD_ShowPowerUp) {
+				profile = "GuiButtonProfile";
+				horizSizing = "center";
+				vertSizing = "center";
+				position = "0 0";
+				extent = "68 67";
+				minExtent = "8 8";
+				visible = "1";
+				helpTag = "0";
+				cameraZRot = "0";
+				forceFOV = "0";
+				skin = "base";
+				cameraRotX = "0";
+				cameraZRotSpeed = "0.001";
+				orbitDistance = "50";
+				autoSize = "1";
+			};
 		};
 		new GuiBitmapCtrl(RadarBitmap) {
 			profile = "GuiDefaultProfile";
@@ -828,7 +829,7 @@ new GuiControl(PlayGui) {
 				profile = "GuiDefaultProfile";
 				horizSizing = "right";
 				vertSizing = "bottom";
-				position = "70 0";
+				position = "48 0";
 				extent = "43 55";
 				minExtent = "8 8";
 				visible = "0";

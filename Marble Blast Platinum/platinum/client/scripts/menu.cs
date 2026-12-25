@@ -158,6 +158,9 @@ function menuOnMissionLoadFailed() {
 
 //-----------------------------------------------------------------------------
 
+/**
+ * @param {MissionQueue} %queue
+ */
 function menuPlayQueue(%queue) {
 	echo("*** Menu play queue: " @ %queue.class SPC %queue.getName() SPC %queue.getId());
 	$Menu::Queue = %queue;
@@ -291,6 +294,7 @@ function menuMissionExit() {
 	}
 
 	$Game::Menu = true;
+	$Playback::CurrentFile = "";
 
 	if ($pref::AnimatePreviews) {
 		//No fan noises

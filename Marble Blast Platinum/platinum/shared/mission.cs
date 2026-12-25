@@ -90,7 +90,6 @@ function getMissionInfo(%file, %partial) {
 		%fileHash = getMissionHash(%file);
 		//Super fast caching so we don't have to read the file again
 		%info = $Mission::Info[%origfile];
-		// echo(isObject(%info) SPC $Mission::Info[%origfile] SPC %origfile);
 		if (isObject(%info)) {
 			if (%partial) {
 				//Partial won't care whether or not it's fully loaded
@@ -167,9 +166,9 @@ function getMissionInfo(%file, %partial) {
 
 								//Check if it's a basic quoted string
 								%basic =
-								    (getSubStr(%value, 0, 1) $= "\"") && //Quotes are the first character
-								    (getSubStr(%value, strlen(%value) - 1, strlen(%value)) $= "\"") && //Quotes are the last character
-								    (stripos(%value, "\"", 1) == strlen(%value) - 1); //There are no quotes in between
+									(getSubStr(%value, 0, 1) $= "\"") && //Quotes are the first character
+									(getSubStr(%value, strlen(%value) - 1, strlen(%value)) $= "\"") && //Quotes are the last character
+									(stripos(%value, "\"", 1) == strlen(%value) - 1); //There are no quotes in between
 
 								if (%basic) {
 									//Quotes
@@ -290,6 +289,7 @@ function getMissionInfo(%file, %partial) {
 									}
 								}
 								if ((stristr(%line, "easteregg") != -1) || (stristr(%line, "nestegg_pq") != -1) || (stristr(%line, "octagon") != -1)) // easter egg!
+								if ((stristr(%line, "easteregg") != -1) || (stristr(%line, "nestegg_pq") != -1) || (stristr(%line, "candycornitem") != -1) || (stristr(%line, "snowglobe") != -1)) // easter egg!
 									%info.easterEgg = true;
 								else if (stristr(%line, "gemitem") != -1) // gems!
 									%info.gems ++;
@@ -431,8 +431,27 @@ function checkForMaliciousCode(%file) {
 	}
 }
 
+function getEggColor() {
+	switch$ ($CurrentGame) {
+	case "Gold":
+		return "fefefe";
+	case "Ultra":
+		return "000000";
+	case "PlatinumQuest":
+		return "cccc99";
+	case "Frightfest":
+		return "eb7100";
+	case "Winterfest":
+		return "c9ffc6";
+	default:
+		return "4580ff";
+	}
+}
 
 // Mission Game: What game category it is in the mission list
+/**
+ * @param {Type} %mission
+ */
 function resolveMissionGame(%mission) {
 	if (%mission.game !$= "") {
 		return %mission.game;
@@ -461,6 +480,9 @@ function resolveMissionGame(%mission) {
 }
 
 // Mission Type: Which difficulty/type the mission is in the mission list
+/**
+ * @param {Type} %mission
+ */
 function resolveMissionType(%mission) {
 	if (isObject(%mission)) {
 		%file = %mission.file;
@@ -492,6 +514,9 @@ function resolveMissionFile(%name) {
 	return %mission;
 }
 
+/**
+ * @param {Type} %mission
+ */
 function resolveMissionBitmap(%mission) {
 	if (!isObject(%mission))
 		%mission = getMissionInfo(%mission);
@@ -610,7 +635,7 @@ function resolveMissionGameModes(%mission, %inputmodes) {
 			%modes = %modes SPC "snowballsonly";
 		// if ($MPPref::Server::StealMode || $MP::Client::ServerSetting["StealMode"])
 		// 	%modes = %modes SPC "steal";
-		if ((!$Server::_Dedicated && $MPPref::Server::CompetitiveMode) || $MP::Client::ServerSetting["CompetitiveMode"])
+		if ($MPPref::Server::CompetitiveMode || $MP::Client::ServerSetting["CompetitiveMode"])
 			%modes = %modes SPC "competitive";
 	}
 
@@ -668,6 +693,9 @@ function formatGameModes(%modes) {
 // Guess what modification a mission is from
 //-----------------------------------------------------------------------------
 
+/**
+ * @param {Type} %mission
+ */
 function resolveMissionModification(%mission) {
 	//Duh
 	if (%mission.modification !$= "")
@@ -783,6 +811,9 @@ function findNextMission(%pattern) {
 
 //-----------------------------------------------------------------------------
 
+/**
+ * @param {Type} %mission
+ */
 function getMissionHash(%mission) {
 	if (isObject(%mission))
 		%mission = %mission.file;

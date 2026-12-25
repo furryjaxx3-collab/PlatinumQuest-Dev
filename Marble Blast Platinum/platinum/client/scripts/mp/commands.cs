@@ -59,6 +59,9 @@ function clientCmdSetGemCount(%gems, %best) {
 			recordWriteGems(RecordFO, %gems, PlayGui.maxGems, PlayGui.maxGems, %best);
 		}
 	}
+	if ($Playback::Ghost && PGScoreListContainer.isVisible()) {
+		clientCmdScoreListUpdate(0, %gems, "0 0 0 0", 0);
+	}
 }
 
 function clientCmdSetMaxGems(%gems) {
@@ -112,6 +115,7 @@ function clientCmdMegaMarble(%mega) {
 }
 
 function clientCmdUpdateMarbleShape(%marble) {
+	/** @type {Marble} */
 	%obj = getClientSyncObject(%marble);
 	if (isObject(%obj)) {
 		%obj.reloadShader();
@@ -140,7 +144,9 @@ function clientCmdFoundEgg(%time, %eggName, %eggPickup) {
 		$pref::EasterEggTime[$Server::MissionFile] = min(%time, $pref::EasterEggTime[$Server::MissionFile]);
 	}
 
-	if (lb()) {
+	%isMarbleland = marblelandIsMission($Client::MissionFile);
+
+	if (lb() && !%isMarbleland) {
 		%saved = PlayMissionGui.onlineEasterEggCache.getFieldValue(PlayMissionGui.getMissionInfo().id);
 
 		if (%time < %saved || %saved $= "") {
@@ -236,6 +242,9 @@ function clientCmdGameStatus(%status) {
 	}
 }
 
+/**
+ * @param {Item} %item
+ */
 function clientCmdNoCollision(%item) {
 	if (isObject(%item))
 		%item.hide(false);
@@ -340,6 +349,9 @@ function clientCmdGhostId(%index, %id) {
 	fixGhost();
 }
 
+/**
+ * @param {Marble} %marble
+ */
 function onNewMarble(%marble, %index) {
 	PlayerList.getEntry(%index).player = %marble;
 	%marble.index = %index;
@@ -456,6 +468,8 @@ function clientCmdServerSetting(%setting, %value) {
 		$Server::ForceSpectators = %value;
 	case "MaxPlayers":
 		$Server::MaxPlayers = %value;
+	case "RaceModeCoop":
+		$MPPref::Server::RaceModeCoop = %value;
 	}
 }
 

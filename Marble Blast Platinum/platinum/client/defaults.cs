@@ -52,9 +52,22 @@ $pref::NoHolePunching = false;
 $pref::NoFadeIn = false;
 $pref::AllowEndingScoreLevelsEarly = true;
 $pref::clientsidePrediction = true;
+$pref::DisableHighScoreNamePopup = 0;
+$pref::HudLayoutMode = 0;
+$pref::HudLayout["Gem", "Anchor"] = 0;
+$pref::HudLayout["Gem", "OffsetX"] = 0;
+$pref::HudLayout["Gem", "OffsetY"] = 0;
+$pref::HudLayout["Timer", "Anchor"] = 1;
+$pref::HudLayout["Timer", "OffsetX"] = 0;
+$pref::HudLayout["Timer", "OffsetY"] = 0;
+$pref::HudLayout["Powerup", "Anchor"] = 2;
+$pref::HudLayout["Powerup", "OffsetX"] = 0;
+$pref::HudLayout["Powerup", "OffsetY"] = 0;
+$pref::HudLayout["Blast", "Anchor"] = 6;
+$pref::HudLayout["Blast", "OffsetX"] = 0;
+$pref::HudLayout["Blast", "OffsetY"] = 0;
 
 $pref::RtaShowAllSplits = true;
-$pref::RtaSkipNameEntry = true;
 $pref::RtaShowEggSplits = true;
 
 $pref::checkLETip = "1";
@@ -131,6 +144,8 @@ $pref::CannonAimPrecision = 0.01;
 $pref::CannonAimIterationsFast = 24;
 $pref::CannonAimPrecisionFast = 0.1;
 
+$pref::ghostReplayItems = 1;
+
 //LBPrefs
 
 $LBPref::Server = 0;
@@ -140,15 +155,12 @@ $LBPref::ChatMessageSize = 6;
 $pref::SSL::VerifyPeer = 1;
 $LBPref::ShowRecords = false;
 
-$pref::Music::Songs["LB"]     = "Comforting Mystery.ogg";
-$pref::Music::Songs["Menu"]   = "Pianoforte.ogg";
-$pref::Music::Songs["XP"]   = "shellXP.ogg";
-$pref::Music::Songs["Game"]   = "*";
-
-$pref::Music::SongsFright["LB"]     = "Halloween Trance.ogg";
-//$pref::Music::SongsFright["Menu"]   = "Halloween Trance.ogg";
-$pref::Music::SongsWinter["LB"]     = "Xmas Trance.ogg";
-//$pref::Music::SongsWinter["Menu"]   = "Xmas Trance.ogg";
+$pref::Music::Songs["Menu"]       = "Pianoforte.ogg";
+$pref::Music::Songs["MenuXP"]     = "shellXP.ogg";
+$pref::Music::Songs["LB"]         = "Comforting Mystery.ogg";
+$pref::Music::Songs["LBspooky"]   = "Halloween Trance.ogg";
+$pref::Music::Songs["LBsnowball"] = "Xmas Trance.ogg";
+$pref::Music::Songs["Game"]       = "*";
 
 //Graphics
 $pref::Snore = true;

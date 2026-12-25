@@ -228,6 +228,9 @@ new GuiControl(EditDemoDlg) {
 //--- OBJECT WRITE END ---
 // AWESOME GUI
 
+/**
+ * @param {EditDemoDlg} %this
+ */
 function EditDemoDlg::open(%this, %recordfile, %callback) {
 	error("Opening EditDemoDlg");
 
@@ -242,6 +245,9 @@ function EditDemoDlg::open(%this, %recordfile, %callback) {
 	%this.callback = %callback;
 }
 
+/**
+ * @param {EditDemoDlg} %this
+ */
 function EditDemoDlg::dosave(%this) {
 	%author = EditEnterDemoAuthor.getValue();
 	%name = EditEnterDemoFileEdit.getValue();
@@ -251,7 +257,13 @@ function EditDemoDlg::dosave(%this) {
 
 	%filepath = %record.file;
 
-	editRREC(%filepath, "platinum/data/recordings/tempedit.rrec", %name, %author, %desc); // Edit the rrec
+	%replayObj = new ReplayObject();
+	%replayObj.open(%filepath);
+	%replayObj.name = %name;
+	%replayObj.author = %author;
+	%replayObj.desc = %desc;
+	%replayObj.write(%filepath);
+
 	%fb = fileBase(%filepath);
 	%zipfilepath = "platinum/data/recordings/" @ %fb @ ".rrec/" @ %fb @ ".rrec";
 	if (%zipfilepath $= %filepath) { // Our rrec is in a zip
@@ -283,11 +295,14 @@ function EditDemoDlg::dosave(%this) {
 		%name = %name SPC "(" @ %num @ ")";
 	}
 
-	setModPaths($modPath);
+	addResPath("platinum/data/recordings");
 	eval(%this.callback);
 	RootGui.popDialog(%this);
 }
 
+/**
+ * @param {EditDemoDlg} %this
+ */
 function EditDemoDlg::cancel(%this) {
 	RootGui.popDialog(%this);
 }

@@ -281,6 +281,9 @@ function mcsWriteScriptSection(%section) {
 	$MCS::Buffer = $MCS::Buffer @ %out;
 }
 
+/**
+ * @param {SimObject} %object
+ */
 function mcsWriteObjectFunctionSection(%section, %object, %fnname) {
 	%out =  "//--- " @ %section @ " BEGIN ---\n";
 	%out = %out @ $MCS::DefaultScript[%section];
@@ -313,7 +316,11 @@ function mcsPrepareMissionInfo() {
 	//Try and find an easteregg / nest egg
 	%egg1 = mcsSearch(MissionGroup, "datablock=EasterEgg");
 	%egg2 = mcsSearch(MissionGroup, "datablock=NestEgg_PQ");
-	MissionInfo.easterEgg = (isObject(%egg1) || isObject(%egg2));
+	%egg3 = mcsSearch(MissionGroup, "datablock=EasterEgg_MBU");
+	%egg4 = mcsSearch(MissionGroup, "datablock=EasterEgg_MBG");
+	%egg5 = mcsSearch(MissionGroup, "datablock=CandyCornItem");
+	%egg6 = mcsSearch(MissionGroup, "datablock=SnowGlobe");
+	MissionInfo.easterEgg = (isObject(%egg1) || isObject(%egg2) || isObject(%egg3) || isObject(%egg4) || isObject(%egg5) || isObject(%egg6));
 
 	//How many gems we have
 	%gems = mcsSearchAll(MissionGroup, "datablockClass=Gem");
@@ -509,6 +516,9 @@ function mcsCleanMissionInfo() {
 	MissionInfo.customRadarRule = $MCS::CustomRadarRuleTemp;
 }
 
+/**
+ * @param {GameBase} %obj
+ */
 function mcsMatch(%obj, %sel) {
 	%match = false;
 	while (%sel !$= "") {
@@ -552,6 +562,9 @@ function mcsMatch(%obj, %sel) {
 	return %match;
 }
 
+/**
+ * @param {SimSet} %group
+ */
 function mcsSearch(%group, %sel) {
 	%count = %group.getCount();
 	for (%i = 0; %i < %count; %i ++) {
@@ -568,6 +581,10 @@ function mcsSearch(%group, %sel) {
 	return -1;
 }
 
+/**
+ * @param {SimSet} %group
+ * @param {Array} %array
+ */
 function mcsSearchAll(%group, %sel, %array) {
 	if (%array $= "") {
 		%array = Array(MCSSearchArray);

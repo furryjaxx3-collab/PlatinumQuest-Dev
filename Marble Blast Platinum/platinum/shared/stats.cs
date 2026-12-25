@@ -30,6 +30,7 @@
 $Stats::Path   = "/";
 $Stats::RetryTime = 15000;
 
+/** @returns {StatsRequest} */
 function statsGet(%page, %values) {
 	if (lb()) {
 		%values = addParams(LBDefaultQuery(), %values);
@@ -38,6 +39,8 @@ function statsGet(%page, %values) {
 
 	return statsAddRequest("GET", $Stats::Path @ %page, %values);
 }
+
+/** @returns {StatsRequest} */
 function statsPost(%page, %values) {
 	if (lb()) {
 		%values = addParams(LBDefaultQuery(), %values);
@@ -47,6 +50,7 @@ function statsPost(%page, %values) {
 	return statsAddRequest("POST", $Stats::Path @ %page, %values);
 }
 
+/** @returns {StatsRequest} */
 function statsAddRequest(%method, %page, %values) {
 	RootGroup.add(%req = new ScriptObject() {
 		class = "StatsRequest";
@@ -61,6 +65,9 @@ function statsAddRequest(%method, %page, %values) {
 	return %req;
 }
 
+/**
+ * @param {StatsRequest} %this
+ */
 function StatsRequest::send(%this) {
 	cancelIgnorePause(%this.retrySend);
 	%this.retrySend = %this.scheduleIgnorePause($Stats::RetryTime, "send");
@@ -81,6 +88,10 @@ function StatsRequest::send(%this) {
 	}
 }
 
+/**
+ * @param {StatsNetwork} %this
+ * @param {StatsRequest} %req
+ */
 function StatsNetwork::sendRequest(%this, %req) {
 	//Don't send the last request twice
 	if (%req.sent) {
@@ -97,6 +108,9 @@ function StatsNetwork::sendRequest(%this, %req) {
 	}
 }
 
+/**
+ * @param {StatsNetwork} %this
+ */
 function StatsNetwork::onLine(%this, %line) {
 	%this.echo(%line, "Line");
 
@@ -136,6 +150,9 @@ function StatsNetwork::onLine(%this, %line) {
 	}
 }
 
+/**
+ * @param {StatsNetwork} %this
+ */
 function StatsNetwork::onDisconnect(%this) {
 	%this.delete();
 }
@@ -340,6 +357,11 @@ function statsRecordScoreLine(%line) {
 		echo("Stats: Rating delta is " @ %delta);
 		$LB::RatingDelta = %delta;
 		reformatGameEndText();
+	case "POSITIONDELTA":
+		%positionDelta = restWords(%line);
+		echo("Stats: Position delta is " @ %positionDelta);
+		$LB::PositionDelta = %positionDelta;
+		reformatGameEndText();
 	case "RECORDING":
 		//The server wants our recording, let's oblige
 		statsRecordReplay(getMissionInfo($Client::MissionFile), "Replay");
@@ -442,14 +464,12 @@ function statsRecordGraphicsMetrics() {
 	%info       = getVideoDriverInfo();
 	%vendor     = getField(%info, 0);
 	%renderer   = getField(%info, 1);
-	%version    = getWord(getField(%info, 2), 0);
-	%major      = getSubStr(%version, 0, strpos(%version, "."));
-	%minor      = getSubStr(%version, strpos(%version, ".") + 1, strlen(%version));
+	%version    = getField(%info, 2);
 	%extensions = getField(%info, 3);
 
 	%extensions = strReplace(" " @ %extensions, " ", "&extensions[]=");
 
-	%params = "major=" @ %major @ "&minor=" @ %minor @ "&vendor=" @ %vendor @ "&renderer=" @ %renderer @ "&os=" @ $platform @ %extensions;
+	%params = "version=" @ %version @ "&vendor=" @ %vendor @ "&renderer=" @ %renderer @ "&os=" @ $platform @ %extensions;
 
 	statsPost("api/Metrics/RecordGraphicsMetrics.php", %params);
 }
@@ -917,16 +937,19 @@ $TCP::MaxPostLength = 1024 * 1024 * 7; //7MB
 $Replay::MaxTimeout = 1000; //ms
 
 function statsRecordReplay(%mission, %type, %isRetry) {
+	%author = $LB::DisplayName;
+	%name = "World Record " @ %type @ " - " @ %mission.name @ " " @ %i;
+	%desc = "Automatically saved.";
+	recordWriteMetadata(RecordFO, %author, %name, %desc);
+
 	//If we're waiting to end a recording, do that before anything else
 	if (isEventPending($recordFinish)) {
 		cancel($recordFinish);
 		recordFinish();
 		%keepRecording = false;
 	} else {
-		//Close handle to file
-		RecordFO.close();
-		RecordFO.delete();
-		%keepRecording = true;
+		// Write the record to file, but we continue recording
+		RecordFO.write($Record::File);
 	}
 
 	%file = "platinum/data/recordings/lb-" @ %type @ "-" @ fileBase(%mission.file) @ "-" @ %mission.id @ ".rrec";
@@ -937,83 +960,9 @@ function statsRecordReplay(%mission, %type, %isRetry) {
 	}
 	echo(%file);
 
-	// Save header
-	%author = $LB::DisplayName;
-	%name = "World Record " @ %type @ " - " @ %mission.name @ " " @ %i;
-	%desc = "Automatically saved.";
-
-	%fr = new FileObject();
-	if (!%fr.openForRead($Record::File)) {
-		MessageBoxOk("Cannot submit replay", "Couldn't open temp file");
-		if (%keepRecording) {
-			new FileObject(RecordFO);
-			RecordFO.openForAppend($Record::File);
-		}
-		return;
-	}
-	%fw = new FileObject();
-	if (!%fw.openForWrite(%file)) {
-		MessageBoxOk("Cannot submit replay", "Couldn't open copy file");
-		if (%keepRecording) {
-			new FileObject(RecordFO);
-			RecordFO.openForAppend($Record::File);
-		}
-		return;
-	}
-
-	//Copy header
-	%fw.writeRawS16(%fr.readRawS16());
-	%fw.writeRawS16(%fr.readRawS16());
-	%fw.writeRawString8(%fr.readRawString8());
-	%fw.writeRawString8(%fr.readRawString8());
-
-	//Change to mark as having metadata
-	%flags = %fr.readRawU8();
-	%flags |= 1;
-	%fw.writeRawU8(%flags);
-
-	//Write metadata
-	recordWriteMetadata(%fw, %author, %name, %desc);
-
-	//Write the rest of the everything
-	%fw.writeBase64(%fr.readBase64());
-
-	%fr.close();
-	%fw.close();
-	%fr.delete();
-	%fw.delete();
-
-	//Get contents
-	%fo = new FileObject();
-	if (!%fo.openForRead(%file)) {
-		MessageBoxOk("Cannot submit replay", "Replay file failed to copy");
-		if (%keepRecording) {
-			new FileObject(RecordFO);
-			RecordFO.openForAppend($Record::File);
-		}
-		return;
-	}
-	//El cheapo URLEncode
-	%conts = strReplace(%fo.readBase64(), "+", "%2B");
-	%len = strlen(%conts);
-
-	%fo.close();
-	%fo.delete();
-
-	if (%keepRecording) {
-		new FileObject(RecordFO);
-		RecordFO.openForAppend($Record::File);
-	}
+	copyFile($Record::File, %file);
 
 	uploadReplay(%file, "?" @ LBDefaultQuery() @ "&" @ statsGetMissionIdentifier(%mission) @ "&type=" @ %type, 1, "uploadReplayFinish");
-	// if (!%isRetry) {
-	// 	$Replay::LastTry = getRealTime();
-	// }
-
-	// %req = statsPost("api/Replay/RecordReplay.php", statsGetMissionIdentifier(%mission) @ "&type=" @ %type @ "&conts=" @ %conts);
-	// %req.file = %file;
-	// %req.mission = %mission;
-	// %req.type = %type;
 }
 
 function LBUpload::onLine(%this, %line) {
@@ -1098,29 +1047,40 @@ function statsRecordReplayLine(%line, %req) {
 
 //-----------------------------------------------------------------------------
 
+/**
+ * @param {LBDownloadReplay} %this
+ */
 function LBDownloadReplay::onDownload(%this, %path) {
 	// Check if we are already in a level, *dont* do this when the level is in the middle of loading/we are inside the level
 	if (PlayMissionGui.isAwake() && !$Game::Loading) {
 		$replayFromWorldRecord = true;
-		playReplay(%path);
+		playReplay(%path, %this.race);
 	}
+	//%this.delete();
 }
 
+/**
+ * @param {LBDownloadReplay} %this
+ */
 function LBDownloadReplay::downloadFailed(%this, %path) {
 	MessageBoxOk("Cannot play replay");
 	%this.delete();
 }
 
+/**
+ * @param {LBDownloadReplay} %this
+ */
 function LBDownloadReplay::onDisconnect(%this) {
 	%this.delete();
 }
 
-function statsGetReplay(%mission, %type)  {
+function statsGetReplay(%mission, %type, %race)  {
 	if (PlayMissionGui.isAwake() && !$Game::Loading) {
 		if (isObject(LBDownloadReplay))
-			LBDownloadReplay.delete();
+			return;
 		
 		new HTTPObject(LBDownloadReplay);
+		LBDownloadReplay.race = %race;
 		%query = statsGetMissionIdentifier(%mission) @ "&type=" @ %type;
 
 		LBDownloadReplay.setDownloadPath("platinum/data/recordings/lb-current.rrec");
@@ -1206,6 +1166,9 @@ function statsRecordMatch(%mission) {
 		});
 		%score = getField(%score, 1);
 
+		if (%score >= 99999999)
+			continue; // don't submit absurdly high scores, also catches race mode DNF scores
+
 		%skin = MPMarbleList.findTextIndex(%player.skinChoice);
 		%data = %data @ "&scores[username][]=" @ URLEncode(%player.getUsername());
 		%data = %data @ "&scores[score][]=" @ mFloor(%score);
@@ -1265,6 +1228,9 @@ function statsRecordMatchLine(%line) {
 
 //-----------------------------------------------------------------------------
 
+/**
+ * @param {GameConnection} %client
+ */
 function statsVerifyPlayer(%client, %session) {
 	if ($Server::Offline) {
 		%client.completeValidation(true);
@@ -1304,6 +1270,11 @@ function statsRateMissionLine(%line) {
 
 //-----------------------------------------------------------------------------
 
+/**
+ * @param {GameConnection} %client
+ * @param {Trigger} %trigger
+ * @param {Marble} %obj
+ */
 function statsRecordEventTrigger(%client, %trigger, %obj) {
 	%req = statsPost("api/Event/RecordEventTrigger.php", "username=" @ %client.getUsername() @ "&trigger=" @ %trigger);
 	%req.client = %client;

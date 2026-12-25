@@ -91,6 +91,8 @@ function createNewMission() {
 		%toexec = "/data/missions/templates/UltraTemplate.mis";
 	case "PlatinumQuest":
 		%toexec = "/data/missions/templates/PQTemplate.mis";
+	default:
+		%toexec = "/data/missions/templates/PQTemplate.mis";
 	}
 
 	exec($usermods @ %toexec);
@@ -193,6 +195,9 @@ function cnmbutton() {
 	%modes.delete();
 }
 
+/**
+ * @returns {SimSet}
+ */
 function createEmptyMission(%name) {
 	$Editor::Enabled = 1; // Because I don't know which var to use anymore D:
 

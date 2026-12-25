@@ -72,6 +72,9 @@ function serverBlastUpdate() {
 // Blast function
 // Where the knitty gritty is done
 
+/**
+ * @param {GameConnection} %client
+ */
 function serverCmdBlast(%client, %gravity) {
 	// CANCEL THE CANNON.
 	if (%client.isInCannon()) {
@@ -264,6 +267,9 @@ datablock ParticleEmitterData(UltraBlastEmitter) {
 	particles        = "UltraBlastSmoke";
 };
 
+/**
+ * @param {Marble} %this
+ */
 function Marble::sendShockwave(%this, %strength, %usingSpecialBlast) {
 
 	if (isCompetitiveMode() && !%usingSpecialBlast) {
@@ -321,13 +327,19 @@ function Marble::sendShockwave(%this, %strength, %usingSpecialBlast) {
 }
 
 // TODO: UTALIZE THE GRAVITY (its getGravityDir() but MP friendly)
+/**
+ * @param {GameConnection} %this
+ */
 function GameConnection::makeBlastParticle(%this, %gravity) {
 	%this.player.sendShockwave(%this.blastValue * (%this.usingSpecialBlast ? $MP::BlastRechargeShockwaveStrength : $MP::BlastShockwaveStrength), %this.usingSpecialBlast);
 
 	// get the blast particles
 	if (((Sky.materialList $= "platinum/data/skies_mbu/beginner/sky_beginner.dml") || (Sky.materialList $= "platinum/data/skies_mbu/intermediate/sky_intermediate.dml") || (Sky.materialList $= "platinum/data/skies_mbu/advanced/sky_advanced.dml")) && !$pref::LegacyItems) {
-		%this.player.unmountImage(0);
-		%this.mountSch = %this.player.schedule(25, "mountImage", BlastImage, 0); //This is so fucking scuffed but it works. - Daniel
+		// Skip on modes with client-handled powerups
+		if (!Mode::callback("shouldUseClientPowerups", false)) {
+			%this.player.unmountImage(0);
+			%this.mountSch = %this.player.schedule(25, "mountImage", BlastImage, 0); //This is so fucking scuffed but it works. - Daniel
+		}
 		%emitter = (%this.usingSpecialBlast ? MBUUltraBlastEmitter : MBUBlastEmitter);
 		%this.transferParticles(%emitter, false, %gravity);
 	} else {
